@@ -23,7 +23,15 @@ if kind get clusters 2>/dev/null | grep -q "^${CLUSTER_NAME}$"; then
     log_info "Kind cluster '${CLUSTER_NAME}' is already running."
 else
     log_info "Creating kind cluster '${CLUSTER_NAME}' with Calico podSubnet..."
+    # Pre-provision persistent host directories with strict non-root ownership
+    # PostgreSQL Alpine UID:GID = 70:70, mode 0700 (owner-only access)
+    # MinIO Chainguard non-root UID:GID = 65532:65532, mode 0750
     mkdir -p /home/abdulrehman/.sentinel/kind-data/postgres /home/abdulrehman/.sentinel/kind-data/minio
+    chown -R 70:70 /home/abdulrehman/.sentinel/kind-data/postgres 2>/dev/null || true
+    chmod 0700 /home/abdulrehman/.sentinel/kind-data/postgres
+    chown -R 65532:65532 /home/abdulrehman/.sentinel/kind-data/minio 2>/dev/null || true
+    chmod 0750 /home/abdulrehman/.sentinel/kind-data/minio
+
     kind create cluster --config infra/kind/cluster-config.yaml
     log_pass "Kind cluster '${CLUSTER_NAME}' created."
 fi

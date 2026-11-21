@@ -134,7 +134,7 @@ EOF
 
 log_info "Waiting for test-blocked-egress pod to fail (timeout)..."
 kubectl wait --for=jsonpath='{.status.phase}'=Failed pod/test-blocked-egress -n sentinel-serving --timeout=30s
-log_pass "Negative Test: Identical request timed out. Causality proven: failure is caused solely by default-deny-all policy."
+log_pass "Negative Test: Identical request timed out. Strong evidence: failure is caused by default-deny-all policy."
 
 # -----------------------------------------------------------------------------
 # Setup: Deploy test PostgreSQL in sentinel-data
@@ -164,15 +164,28 @@ metadata:
     app.kubernetes.io/name: postgres
 spec:
   restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 70
+    runAsGroup: 70
+    seccompProfile:
+      type: RuntimeDefault
   containers:
     - name: postgres
       image: postgres:16-alpine
       env:
         - name: POSTGRES_PASSWORD
           value: testpassword
+        - name: PGDATA
+          value: /tmp/pgdata
       ports:
         - containerPort: 5432
           protocol: TCP
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
 EOF
 
 log_info "Waiting for test-postgres-server to be Ready..."
@@ -233,7 +246,7 @@ EOF
 
 log_info "Waiting for test-untrusted-client to fail (connection timed out / dropped)..."
 kubectl wait --for=jsonpath='{.status.phase}'=Failed pod/test-untrusted-client -n sentinel-untrusted --timeout=30s
-log_pass "Negative Test: Connection dropped (timed out). Causality proven: failure is caused solely by postgres-policy."
+log_pass "Negative Test: Connection dropped (timed out). Strong evidence: failure is caused by postgres-policy."
 
 echo ""
 echo "=========================================================================="

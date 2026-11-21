@@ -74,12 +74,12 @@ check_ram() {
         mem_total_kb=$(grep MemTotal /proc/meminfo | awk '{print $2}')
         local mem_total_gb
         mem_total_gb=$(awk "BEGIN {printf \"%.1f\", ${mem_total_kb}/1024/1024}")
-        # 10 GB local baseline (WSL .wslconfig 10GB yields ~9.7 GB usable)
+        # 10 GB local baseline (WSL .wslconfig memory=10GB yields ~9.7 GB usable; threshold >= 9.0 GB)
         if [ "${mem_total_kb}" -lt 9000000 ]; then
-            printf "%bWARNING%b (Detected %s GB; recommended >= 10 GB baseline for local stack)\n" "${COLOR_YELLOW}" "${COLOR_RESET}" "${mem_total_gb}"
+            printf "%bWARNING%b (Detected %s GB; recommended >= 9.0 GB allocation for local stack)\n" "${COLOR_YELLOW}" "${COLOR_RESET}" "${mem_total_gb}"
             WARNINGS=$((WARNINGS + 1))
         else
-            printf "%bPASSED%b (Detected %s GB; meets >= 10 GB baseline)\n" "${COLOR_GREEN}" "${COLOR_RESET}" "${mem_total_gb}"
+            printf "%bPASSED%b (Detected %s GB; meets >= 9.0 GB allocation threshold)\n" "${COLOR_GREEN}" "${COLOR_RESET}" "${mem_total_gb}"
         fi
     else
         printf "%bSKIPPED%b (Unable to read /proc/meminfo)\n" "${COLOR_YELLOW}" "${COLOR_RESET}"
