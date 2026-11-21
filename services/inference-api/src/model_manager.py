@@ -252,8 +252,16 @@ class ModelManager:
         for name, val in feature_vector.items():
             if val is None or np.isnan(val):
                 FEATURE_NULL_COUNT.labels(feature_name=name).inc()
-            elif name == "amount" and val < 0:
+            elif name == "amount" and val > 10_000_000.0:
+                FEATURE_OUT_OF_RANGE.labels(feature_name=name, bound="upper").inc()
+            elif name == "amount" and val < 0.0:
                 FEATURE_OUT_OF_RANGE.labels(feature_name=name, bound="lower").inc()
+            elif name in ("oldbalanceOrg", "oldbalanceDest") and val > 50_000_000.0:
+                FEATURE_OUT_OF_RANGE.labels(feature_name=name, bound="upper").inc()
+            elif name in ("oldbalanceOrg", "oldbalanceDest") and val < 0.0:
+                FEATURE_OUT_OF_RANGE.labels(feature_name=name, bound="lower").inc()
+            elif name == "hour_of_day" and (val < 0 or val > 23):
+                FEATURE_OUT_OF_RANGE.labels(feature_name=name, bound="upper").inc()
 
         # 3. Model inference
         df_features = pd.DataFrame([feature_vector]).astype(np.float32)

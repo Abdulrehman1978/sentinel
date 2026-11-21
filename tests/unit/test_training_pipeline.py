@@ -10,7 +10,7 @@ import pytest
 from pipelines.features.engineering import compute_features_df
 from pipelines.training.train import (
     get_environment_info,
-    get_git_sha,
+    get_git_info,
     predict_probs,
     run_training,
     train_model,
@@ -19,11 +19,12 @@ from pipelines.training.train import (
 FIXTURE_PATH = Path("tests/fixtures/paysim_sample.csv")
 
 
-def test_get_git_sha_and_env_info() -> None:
-    """Verify git SHA and host environment introspection utilities."""
-    sha = get_git_sha()
+def test_get_git_info_and_env_info() -> None:
+    """Verify git SHA, working tree cleanliness check, and host introspection."""
+    sha, is_dirty = get_git_info()
     assert isinstance(sha, str)
     assert len(sha) > 0
+    assert isinstance(is_dirty, bool)
 
     env = get_environment_info()
     assert "os" in env
@@ -96,3 +97,19 @@ def test_run_training_fails_closed_on_invalid_data(tmp_path: Path) -> None:
             model_type="baseline",
             tracking_uri=f"file://{tmp_path}/mlruns",
         )
+
+
+def test_run_training_refuses_registration_on_dirty_tree(tmp_path: Path) -> None:
+    """Verify champion registration is refused when git working tree is dirty."""
+    with patch("pipelines.training.train.get_git_info", return_value=("mock_sha_123", True)):
+        with patch("pipelines.training.train.mlflow"):
+            with pytest.raises(
+                RuntimeError,
+                match="Refusing to register champion model from a dirty git working tree",
+            ):
+                run_training(
+                    data_path=str(FIXTURE_PATH),
+                    model_type="baseline",
+                    tracking_uri=f"file://{tmp_path}/mlruns",
+                    register_champion=True,
+                )

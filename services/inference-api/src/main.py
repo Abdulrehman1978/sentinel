@@ -5,6 +5,7 @@ Prometheus observability, MLflow dynamic model loading with last-known-good fall
 RFC 7807 problem details, rate limiting, and async bounded prediction logging.
 """
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncGenerator
@@ -125,9 +126,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             content=problem.model_dump(),
         )
 
-    # Middleware: Request Payload Size Limit
+    # Middleware: Request Payload Size Limit & Processing Timeout
     @app.middleware("http")
-    async def limit_payload_size(request: Request, call_next: Any) -> Response:
+    async def request_guard_middleware(request: Request, call_next: Any) -> Response:
         content_length = request.headers.get("content-length")
         if content_length and int(content_length) > current_settings.max_request_size_bytes:
             problem = ProblemDetails(
@@ -143,8 +144,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=413,
                 content=problem.model_dump(),
             )
-        response: Response = await call_next(request)
-        return response
+
+        try:
+            response: Response = await asyncio.wait_for(
+                call_next(request),
+                timeout=current_settings.request_timeout_seconds,
+            )
+            return response
+        except TimeoutError:
+            problem = ProblemDetails(
+                type="https://sentinel.local/errors/request-timeout",
+                title="Request Timeout",
+                status=504,
+                detail=(
+                    f"Request processing exceeded timeout limit of "
+                    f"{current_settings.request_timeout_seconds}s"
+                ),
+                instance=request.url.path,
+            )
+            return JSONResponse(
+                status_code=504,
+                content=problem.model_dump(),
+            )
 
     # Routes
     @app.get("/healthz", summary="Liveness probe")

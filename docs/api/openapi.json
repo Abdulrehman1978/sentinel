@@ -1,0 +1,500 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Sentinel Fraud Inference API",
+    "description": "Low-latency financial fraud prediction with automated ML lifecycle integration",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Liveness probe",
+        "description": "Kubernetes liveness probe indicating process is active.",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Healthz Healthz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Readiness probe",
+        "description": "Kubernetes readiness probe verifying model is loaded and ready.",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "summary": "Prometheus metrics",
+        "description": "Expose Prometheus telemetry.",
+        "operationId": "get_metrics_metrics_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/model": {
+      "get": {
+        "summary": "Model metadata",
+        "description": "Return truthful metadata retrieved from the active model's MLflow run.",
+        "operationId": "get_model_metadata_v1_model_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelMetadataResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/model/reload": {
+      "post": {
+        "summary": "Hot-reload model",
+        "description": "Trigger hot-reload of active model. Falls back to last-known-good on failure.",
+        "operationId": "reload_model_v1_model_reload_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Reload Model V1 Model Reload Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/predict": {
+      "post": {
+        "summary": "Real-time transaction fraud scoring",
+        "description": "Score single transaction for fraud probability against operating threshold.",
+        "operationId": "predict_single_v1_predict_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/predict:batch": {
+      "post": {
+        "summary": "Batch transaction fraud scoring",
+        "description": "Score bounded batch of transactions.",
+        "operationId": "predict_batch_v1_predict_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchTransactionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchPredictionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BatchPredictionResponse": {
+        "properties": {
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/PredictionResponse"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "total_latency_ms": {
+            "type": "number",
+            "title": "Total Latency Ms"
+          }
+        },
+        "type": "object",
+        "required": [
+          "predictions",
+          "count",
+          "total_latency_ms"
+        ],
+        "title": "BatchPredictionResponse",
+        "description": "Response container for batch prediction."
+      },
+      "BatchTransactionInput": {
+        "properties": {
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionInput"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Transactions",
+            "description": "List of transactions to score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "transactions"
+        ],
+        "title": "BatchTransactionInput",
+        "description": "Bounded batch inference payload."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "ModelMetadataResponse": {
+        "properties": {
+          "model_name": {
+            "type": "string",
+            "title": "Model Name"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "model_alias": {
+            "type": "string",
+            "title": "Model Alias"
+          },
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "decision_threshold": {
+            "type": "number",
+            "title": "Decision Threshold"
+          },
+          "holdout_hash": {
+            "type": "string",
+            "title": "Holdout Hash"
+          },
+          "git_sha": {
+            "type": "string",
+            "title": "Git Sha"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "loaded_at": {
+            "type": "string",
+            "title": "Loaded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "model_name",
+          "model_version",
+          "model_alias",
+          "run_id",
+          "decision_threshold",
+          "holdout_hash",
+          "git_sha",
+          "features",
+          "status",
+          "loaded_at"
+        ],
+        "title": "ModelMetadataResponse",
+        "description": "Model operational metadata exposed at /v1/model."
+      },
+      "PredictionResponse": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "fraud_probability": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Fraud Probability"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "FRAUD",
+              "LEGITIMATE"
+            ],
+            "title": "Decision",
+            "description": "Binary authorization decision based on operating threshold"
+          },
+          "threshold": {
+            "type": "number",
+            "title": "Threshold",
+            "description": "Operating threshold calibrated on validation set"
+          },
+          "model_name": {
+            "type": "string",
+            "title": "Model Name"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "model_run_id": {
+            "type": "string",
+            "title": "Model Run Id"
+          },
+          "latency_ms": {
+            "type": "number",
+            "title": "Latency Ms"
+          },
+          "reason_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Codes"
+          },
+          "shadow_evaluation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shadow Evaluation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "fraud_probability",
+          "decision",
+          "threshold",
+          "model_name",
+          "model_version",
+          "model_run_id",
+          "latency_ms"
+        ],
+        "title": "PredictionResponse",
+        "description": "Scored prediction response for real-time transaction authorization."
+      },
+      "TransactionInput": {
+        "properties": {
+          "step": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Step",
+            "description": "Simulation hourly step (1 to 743)"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CASH_IN",
+              "CASH_OUT",
+              "DEBIT",
+              "PAYMENT",
+              "TRANSFER"
+            ],
+            "title": "Type",
+            "description": "Transaction type"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Amount",
+            "description": "Transaction amount"
+          },
+          "nameOrig": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Nameorig",
+            "description": "Origin account ID"
+          },
+          "oldbalanceOrg": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Oldbalanceorg",
+            "description": "Pre-transaction sender balance"
+          },
+          "nameDest": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Namedest",
+            "description": "Destination account ID"
+          },
+          "oldbalanceDest": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Oldbalancedest",
+            "description": "Pre-transaction recipient balance"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "step",
+          "type",
+          "amount",
+          "nameOrig",
+          "oldbalanceOrg",
+          "nameDest",
+          "oldbalanceDest"
+        ],
+        "title": "TransactionInput",
+        "description": "Raw transaction payload evaluated at authorization time."
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

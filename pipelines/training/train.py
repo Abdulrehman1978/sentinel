@@ -62,16 +62,23 @@ def _safe_decode_ubjson_buffer(fd: Any) -> Any:
 tree_mod.decode_ubjson_buffer = _safe_decode_ubjson_buffer
 
 
-def get_git_sha() -> str:
-    """Retrieve current commit SHA."""
+def get_git_info() -> tuple[str, bool]:
+    """Retrieve current commit SHA and whether git working tree has uncommitted modifications."""
     try:
-        return (
+        sha = (
             subprocess.check_output(["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL)
             .decode("utf-8")
             .strip()
         )
+        status_out = (
+            subprocess.check_output(["git", "status", "--porcelain"], stderr=subprocess.DEVNULL)
+            .decode("utf-8")
+            .strip()
+        )
+        is_dirty = len(status_out) > 0
+        return sha, is_dirty
     except Exception:
-        return "uncommitted"
+        return "unknown", True
 
 
 def get_environment_info() -> dict[str, str]:
@@ -146,7 +153,7 @@ def run_training(
 ) -> dict[str, Any]:
     """Execute complete end-to-end training and evaluation pipeline."""
     start_time = datetime.now(UTC).isoformat()
-    git_sha = get_git_sha()
+    git_sha, git_dirty = get_git_info()
     env_info = get_environment_info()
 
     print(f"Loading transaction dataset from {data_path}...")
@@ -201,6 +208,7 @@ def run_training(
     results_summary: dict[str, Any] = {
         "execution_time": start_time,
         "git_sha": git_sha,
+        "git_dirty": git_dirty,
         "data_path": data_path,
         "sample_size": sample_size,
         "environment": env_info,
@@ -244,6 +252,7 @@ def run_training(
 
             # MLflow Tags
             mlflow.set_tag("git_sha", git_sha)
+            mlflow.set_tag("git_dirty", str(git_dirty).lower())
             mlflow.set_tag("holdout_hash", splits.holdout_hash)
             mlflow.set_tag("holdout_step_min", splits.holdout_step_range[0])
             mlflow.set_tag("holdout_step_max", splits.holdout_step_range[1])
@@ -368,6 +377,12 @@ def run_training(
 
     # Register champion model if requested
     if register_champion and best_run_id:
+        if git_dirty:
+            raise RuntimeError(
+                f"Refusing to register champion model from a dirty git working tree. "
+                f"Current SHA is {git_sha}, but uncommitted modifications exist. "
+                f"Commit all changes to guarantee strict model reproducibility."
+            )
         print(
             f"\nRegistering {best_model_name} (Run ID: {best_run_id}) as champion "
             f"based on validation PR-AUC ({best_val_pr_auc:.4f})..."

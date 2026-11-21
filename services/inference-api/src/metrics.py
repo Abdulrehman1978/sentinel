@@ -68,3 +68,15 @@ MODEL_RELOADS_TOTAL = Counter(
     "Total model reload attempts by status outcome",
     ["status"],
 )
+
+# Initialize feature quality series so Prometheus scrape shows them at 0 before first increment
+for feat_name in (
+    "amount",
+    "oldbalanceOrg",
+    "oldbalanceDest",
+    "amount_to_oldbalance_orig_ratio",
+    "hour_of_day",
+):
+    FEATURE_NULL_COUNT.labels(feature_name=feat_name)
+    FEATURE_OUT_OF_RANGE.labels(feature_name=feat_name, bound="upper")
+    FEATURE_OUT_OF_RANGE.labels(feature_name=feat_name, bound="lower")

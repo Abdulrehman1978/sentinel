@@ -15,16 +15,20 @@ RUN uv sync --frozen --no-dev --no-install-project
 # Runtime stage
 FROM python:3.11-slim AS runtime
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
     curl \
     libgomp1 \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -rf /usr/local/lib/python3.11/site-packages/* /usr/local/bin/pip* /usr/local/bin/wheel
 
 WORKDIR /app
 
 # Copy the complete locked virtual environment from builder stage
 COPY --from=builder /app/.venv /app/.venv
 ENV PATH="/app/.venv/bin:$PATH"
+
+# Remove pip/wheel build tools from runtime virtualenv to eliminate non-runtime attack surface
+RUN rm -rf /app/.venv/lib/python3.11/site-packages/wheel* /app/.venv/bin/wheel /app/.venv/lib/python3.11/site-packages/pip* /app/.venv/bin/pip*
 
 COPY pipelines /app/pipelines
 COPY services/inference-api/src /app/src

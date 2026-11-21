@@ -217,3 +217,103 @@ async def test_model_reload_endpoint(test_app: FastAPI) -> None:
         resp = await client.post("/v1/model/reload")
         assert resp.status_code == 200
         assert resp.json()["success"] is True
+
+
+@pytest.mark.asyncio
+async def test_request_timeout_middleware() -> None:
+    """Verify requests exceeding timeout return 504 Gateway Timeout."""
+    import asyncio
+
+    settings = Settings(
+        request_timeout_seconds=0.05,  # 50ms timeout
+    )
+    app = create_app(settings)
+
+    # Route that deliberately exceeds timeout
+    @app.get("/slow-operation")
+    async def slow_operation() -> dict[str, str]:
+        await asyncio.sleep(0.15)
+        return {"status": "finished"}
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/slow-operation")
+        assert resp.status_code == 504
+        problem = resp.json()
+        assert problem["title"] == "Request Timeout"
+        assert problem["status"] == 504
+
+
+@pytest.mark.asyncio
+async def test_predict_endpoint_shadow_evaluation(test_app: FastAPI) -> None:
+    """Verify /v1/predict exposes shadow_evaluation block when shadow mode is active."""
+    shadow_dict = {
+        "shadow_version": "1",
+        "shadow_run_id": "challenger_run_123",
+        "shadow_score": 0.85,
+        "shadow_decision": "FRAUD",
+        "shadow_threshold": 0.70,
+    }
+    test_app.state.model_manager.predict.return_value = (0.95, "FRAUD", shadow_dict, {})
+
+    payload = {
+        "step": 1,
+        "type": "TRANSFER",
+        "amount": 5000.0,
+        "nameOrig": "C1",
+        "oldbalanceOrg": 5000.0,
+        "nameDest": "C2",
+        "oldbalanceDest": 0.0,
+    }
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post("/v1/predict", json=payload)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["decision"] == "FRAUD"
+        assert data["shadow_evaluation"] == shadow_dict
+
+
+@pytest.mark.asyncio
+async def test_rate_limiting_enforced() -> None:
+    """Verify requests exceeding rate limit return 429 Too Many Requests."""
+    settings = Settings(
+        rate_limit="2/minute",
+    )
+    app = create_app(settings)
+    mock_mgr = MagicMock()
+    mock_mgr.status = "ready"
+    mock_mgr.model = MagicMock()
+    mock_mgr.model_name = "sentinel-fraud-model"
+    mock_mgr.model_version = "1"
+    mock_mgr.model_run_id = "test_run_1"
+    mock_mgr.decision_threshold = 0.50
+    mock_mgr.predict.return_value = (0.01, "LEGITIMATE", None, {})
+    app.state.model_manager = mock_mgr
+    app.state.prediction_logger = MagicMock()
+
+    payload = {
+        "step": 1,
+        "type": "PAYMENT",
+        "amount": 10.0,
+        "nameOrig": "C1",
+        "oldbalanceOrg": 10.0,
+        "nameDest": "M1",
+        "oldbalanceDest": 0.0,
+    }
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Request 1 & 2 pass
+        r1 = await client.post("/v1/predict", json=payload)
+        assert r1.status_code == 200
+        r2 = await client.post("/v1/predict", json=payload)
+        assert r2.status_code == 200
+
+        # Request 3 exceeds 2/minute limit -> 429
+        r3 = await client.post("/v1/predict", json=payload)
+        assert r3.status_code == 429
+        problem = r3.json()
+        assert problem["title"] == "Too Many Requests"
+        assert problem["status"] == 429

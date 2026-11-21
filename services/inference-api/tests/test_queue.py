@@ -126,3 +126,68 @@ async def test_queue_write_batch_db_error_increments_dropped() -> None:
     await logger_queue._write_batch(sample_batch)
     after = PREDICTIONS_LOGGING_DROPPED_TOTAL._value.get()
     assert after == before + 3
+
+
+@pytest.mark.asyncio
+async def test_queue_batch_writer_loop_execution() -> None:
+    """Verify _batch_writer_loop continuously drains batches and bulk inserts to DB."""
+    import asyncio
+
+    settings = Settings(
+        queue_max_size=10,
+        queue_batch_size=2,
+        queue_flush_interval_seconds=0.05,
+        async_database_url="postgresql+asyncpg://sentinel:pwd@localhost:5432/db",
+    )
+    logger_queue = AsyncPredictionLogger(settings)
+
+    mock_pool = MagicMock()
+    mock_conn = AsyncMock()
+    mock_ctx = AsyncMock()
+    mock_ctx.__aenter__.return_value = mock_conn
+    mock_ctx.__aexit__.return_value = None
+    mock_pool.acquire.return_value = mock_ctx
+    mock_pool.close = AsyncMock()
+
+    with patch("asyncpg.create_pool", new_callable=AsyncMock, return_value=mock_pool):
+        await logger_queue.start()
+        assert logger_queue._running is True
+        assert logger_queue.pool == mock_pool
+
+        # Calling start again when already running is a no-op
+        await logger_queue.start()
+
+        # Enqueue 2 items to trigger batch_size flush
+        record1 = {
+            "request_id": "req-loop-1",
+            "timestamp": "2026-11-21T00:00:00+00:00",
+            "model_name": "test",
+            "model_version": "1",
+            "model_run_id": "r1",
+            "raw_features": {},
+            "score": 0.5,
+            "decision": "LEGITIMATE",
+            "threshold": 0.78,
+            "latency_ms": 1.0,
+        }
+        record2 = {
+            "request_id": "req-loop-2",
+            "timestamp": "2026-11-21T00:00:00+00:00",
+            "model_name": "test",
+            "model_version": "1",
+            "model_run_id": "r1",
+            "raw_features": {},
+            "score": 0.9,
+            "decision": "FRAUD",
+            "threshold": 0.78,
+            "latency_ms": 1.2,
+        }
+        logger_queue.enqueue(record1)
+        logger_queue.enqueue(record2)
+
+        # Allow worker loop to run and flush
+        await asyncio.sleep(0.1)
+
+        await logger_queue.stop()
+        assert logger_queue.queue.empty()
+        assert mock_conn.executemany.call_count >= 1
