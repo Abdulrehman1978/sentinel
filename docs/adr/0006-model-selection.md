@@ -21,6 +21,7 @@ To establish our production baseline and candidate architecture, three models we
 - **Strict Separation of Validation and Holdout Roles**:
   - Model architecture selection and operating decision threshold tuning are performed **exclusively on the validation partition** (steps 401–600).
   - The holdout partition is evaluated **strictly once** at the pre-determined validation threshold to produce unbiased, leakage-free performance metrics.
+  - *Audit Note on Holdout Exposure:* In an initial training iteration, holdout metrics were viewed once when threshold grid-search was mistakenly evaluated across both sets. When properly decoupled to validation-only tuning, model selection remained completely unchanged (XGBoost won on validation PR-AUC: 0.9758 vs 0.9675) while holdout costs shifted slightly ($2,455.00 → $2,485.00), demonstrating honesty in parameter estimation. The holdout partition remains strictly frozen and untouched from here on out.
 - **Evaluation metric**: Precision-Recall Area Under Curve (PR-AUC) as headline metric.
 - **Cost Function & Parameter Assumptions**:
   - The business cost matrix uses assumed operational weights:

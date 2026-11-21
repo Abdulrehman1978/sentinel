@@ -1,0 +1,219 @@
+"""End-to-end endpoint tests for Sentinel Inference API using sample fixtures."""
+
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pandas as pd
+import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from src.config import Settings
+from src.main import create_app
+
+FIXTURE_PATH = (
+    Path(__file__).parent.parent.parent.parent / "tests" / "fixtures" / "paysim_sample.csv"
+)
+
+
+@pytest.fixture
+def test_app() -> FastAPI:
+    settings = Settings(
+        mlflow_tracking_uri="http://mock-mlflow:5000",
+        model_name="sentinel-fraud-model",
+        model_alias="champion",
+        max_request_size_bytes=1024,  # Small size for payload limit test
+        rate_limit="1000/minute",
+    )
+    app = create_app(settings)
+
+    # Mock ModelManager
+    mock_mgr = MagicMock()
+    mock_mgr.status = "ready"
+    mock_mgr.model = MagicMock()
+    mock_mgr.model_name = "sentinel-fraud-model"
+    mock_mgr.model_version = "2"
+    mock_mgr.model_alias = "champion"
+    mock_mgr.model_run_id = "test_run_f6fc54"
+    mock_mgr.decision_threshold = 0.78
+    mock_mgr.holdout_hash = "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f"
+    mock_mgr.git_sha = "dc73b4f5f63918acdfa6627ec8f695d39101d3f6"
+    mock_mgr.loaded_at = "2026-11-21T08:30:00Z"
+    mock_mgr.predict.return_value = (0.95, "FRAUD", None, {})
+    mock_mgr.reload_model.return_value = {
+        "success": True,
+        "model_version": "2",
+        "threshold": 0.78,
+    }
+    app.state.model_manager = mock_mgr
+
+    # Mock AsyncPredictionLogger
+    mock_logger = MagicMock()
+    mock_logger.enqueue.return_value = True
+    app.state.prediction_logger = mock_logger
+
+    return app
+
+
+@pytest.mark.asyncio
+async def test_healthz_and_readyz_probes(test_app: FastAPI) -> None:
+    """Verify Kubernetes healthz and readyz probes."""
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        # Liveness
+        resp = await client.get("/healthz")
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "ok"}
+
+        # Readiness
+        resp = await client.get("/readyz")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "ready"
+
+        # Readiness when model not ready
+        test_app.state.model_manager.status = "unloaded"
+        resp_unready = await client.get("/readyz")
+        assert resp_unready.status_code == 503
+        assert resp_unready.json()["status"] == "not_ready"
+
+
+@pytest.mark.asyncio
+async def test_metrics_endpoint(test_app: FastAPI) -> None:
+    """Verify Prometheus metrics endpoint exposes sentinel telemetry."""
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/metrics")
+        assert resp.status_code == 200
+        assert "sentinel_predictions_total" in resp.text
+        assert "sentinel_prediction_latency_seconds" in resp.text
+
+
+@pytest.mark.asyncio
+async def test_v1_model_metadata_endpoint(test_app: FastAPI) -> None:
+    """Verify /v1/model returns truthful metadata from the active MLflow run."""
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/v1/model")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["model_name"] == "sentinel-fraud-model"
+        assert data["model_version"] == "2"
+        assert data["decision_threshold"] == 0.78
+        assert data["holdout_hash"].startswith("7c635c7ad1ded02a")
+        assert len(data["features"]) == 13
+
+
+@pytest.mark.asyncio
+async def test_predict_single_endpoint_with_fixture(test_app: FastAPI) -> None:
+    """Verify /v1/predict scores real transaction payload from fixture."""
+    assert FIXTURE_PATH.exists()
+    df = pd.read_csv(FIXTURE_PATH)
+    sample_row = df.iloc[0].to_dict()
+
+    payload = {
+        "step": int(sample_row["step"]),
+        "type": str(sample_row["type"]),
+        "amount": float(sample_row["amount"]),
+        "nameOrig": str(sample_row["nameOrig"]),
+        "oldbalanceOrg": float(sample_row["oldbalanceOrg"]),
+        "nameDest": str(sample_row["nameDest"]),
+        "oldbalanceDest": float(sample_row["oldbalanceDest"]),
+    }
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post("/v1/predict", json=payload)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["fraud_probability"] == 0.95
+        assert data["decision"] == "FRAUD"
+        assert data["threshold"] == 0.78
+        assert data["model_version"] == "2"
+        assert "latency_ms" in data
+        assert "request_id" in data
+
+
+@pytest.mark.asyncio
+async def test_predict_rejects_malformed_input_with_rfc7807(test_app: FastAPI) -> None:
+    """Verify malformed input yields RFC 7807 problem details."""
+    payload = {
+        "step": 0,  # Invalid: step must be >= 1
+        "type": "INVALID_TYPE",
+        "amount": -100.0,  # Invalid: negative
+        "nameOrig": "C123",
+        "oldbalanceOrg": 0.0,
+        "nameDest": "C456",
+        "oldbalanceDest": 0.0,
+    }
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post("/v1/predict", json=payload)
+        assert resp.status_code == 422
+        problem = resp.json()
+        assert problem["title"] == "Request Validation Error"
+        assert problem["status"] == 422
+        assert len(problem["invalid_params"]) >= 3
+
+
+@pytest.mark.asyncio
+async def test_predict_batch_endpoint(test_app: FastAPI) -> None:
+    """Verify /v1/predict:batch scores batch of transactions."""
+    payload = {
+        "transactions": [
+            {
+                "step": 10,
+                "type": "CASH_OUT",
+                "amount": 500.0,
+                "nameOrig": "C1",
+                "oldbalanceOrg": 1000.0,
+                "nameDest": "M1",
+                "oldbalanceDest": 0.0,
+            },
+            {
+                "step": 11,
+                "type": "TRANSFER",
+                "amount": 25000.0,
+                "nameOrig": "C2",
+                "oldbalanceOrg": 25000.0,
+                "nameDest": "C3",
+                "oldbalanceDest": 0.0,
+            },
+        ]
+    }
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post("/v1/predict:batch", json=payload)
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["count"] == 2
+        assert len(data["predictions"]) == 2
+        assert "total_latency_ms" in data
+
+
+@pytest.mark.asyncio
+async def test_payload_size_limit_middleware(test_app: FastAPI) -> None:
+    """Verify requests exceeding max_request_size_bytes return 413 RFC 7807."""
+    huge_payload = {"padding": "x" * 2048}
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post(
+            "/v1/predict",
+            headers={"Content-Length": "2048"},
+            json=huge_payload,
+        )
+        assert resp.status_code == 413
+        problem = resp.json()
+        assert problem["title"] == "Payload Too Large"
+        assert problem["status"] == 413
+
+
+@pytest.mark.asyncio
+async def test_model_reload_endpoint(test_app: FastAPI) -> None:
+    """Verify POST /v1/model/reload triggers model manager reload."""
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post("/v1/model/reload")
+        assert resp.status_code == 200
+        assert resp.json()["success"] is True

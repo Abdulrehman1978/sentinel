@@ -40,7 +40,7 @@
 
 ## 5. Security & Scanning Tooling
 
-| Component | Pinned Version | Release Date | Official Source URL | Justification |
+| Tool | Pinned Version | Release Date | Official Source URL | Justification |
 |---|---|---|---|---|
 | **Trivy** | `v0.76.2` | 2026-11-05 | https://github.com/aquasecurity/trivy/releases/tag/v0.76.2 | Container image and filesystem vulnerability scanner. |
 | **Checkov** | `3.4.6` | 2026-11-19 | https://github.com/bridgecrewio/checkov/releases/tag/3.4.6 | Static analysis for Kubernetes manifests and IaC. |
@@ -54,3 +54,14 @@
 | **MLflow** | `3.18.0` | 2026-11-03 | https://pypi.org/project/mlflow/3.18.0/ | Experiment tracking and centralized model registry. |
 | **Great Expectations** | `1.25.0` | 2026-11-12 | https://pypi.org/project/great-expectations/1.25.0/ | Data quality validation contracts. |
 | **Evidently** | `0.7.23` | 2026-09-11 | https://pypi.org/project/evidently/0.7.23/ | Statistical drift and model quality evaluation. |
+
+## 7. Machine Learning Core & Scientific Stack
+
+| Library | Pinned Version | Release Date | Official Source URL | Justification |
+|---|---|---|---|---|
+| **NumPy** | `1.26.4` | 2024-02-06 | https://pypi.org/project/numpy/1.26.4/ | Pinned to 1.x due to ecosystem C-ABI compatibility across SciPy and Numba. |
+| **Pandas** | `2.2.3` | 2024-09-20 | https://pypi.org/project/pandas/2.2.3/ | Tabular feature processing and temporal slicing. |
+| **Scikit-Learn** | `1.6.1` | 2024-12-16 | https://pypi.org/project/scikit-learn/1.6.1/ | Baseline classifier and evaluation metrics. |
+| **LightGBM** | `4.5.0` | 2024-07-08 | https://pypi.org/project/lightgbm/4.5.0/ | Fast gradient boosting decision tree engine. |
+| **XGBoost** | `3.2.0` | 2026-10-18 | https://pypi.org/project/xgboost/3.2.0/ | Champion tree model architecture. |
+| **SHAP** | `0.49.1` | 2026-08-14 | https://pypi.org/project/shap/0.49.1/ | Tree model explainability. Requires runtime UBJSON patch for XGBoost base_score (see KNOWN_LIMITATIONS.md). |

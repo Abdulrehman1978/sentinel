@@ -14,7 +14,7 @@ FIXTURE_PATH = Path(__file__).parent.parent / "fixtures" / "paysim_sample.csv"
 
 
 def test_training_reproducibility_on_sample_fixture() -> None:
-    """Verify that training with identical random seed yields identical predictions and metrics."""
+    """Verify training with identical random seed yields matching metrics within tolerance."""
     assert FIXTURE_PATH.exists(), f"Missing fixture at {FIXTURE_PATH}"
     df = pd.read_csv(FIXTURE_PATH)
 

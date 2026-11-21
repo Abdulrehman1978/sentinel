@@ -33,7 +33,7 @@ lint:
 	@echo "Running ruff format check..."
 	@uv run ruff format --check .
 	@echo "Running mypy type checks..."
-	@uv run mypy pipelines tests
+	@uv run mypy pipelines tests services/inference-api/src services/inference-api/tests
 
 format:
 	@uv run ruff check --fix .
@@ -41,7 +41,7 @@ format:
 
 test:
 	@echo "Running test suite..."
-	@uv run pytest -v --cov=pipelines --cov-report=term-missing
+	@uv run pytest -v --cov=pipelines --cov=services --cov-report=term-missing
 
 storage-up:
 	@docker compose up -d
