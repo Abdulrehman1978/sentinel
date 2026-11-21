@@ -39,7 +39,7 @@ RUN groupadd -g 10001 sentinel && \
     useradd -u 10001 -g sentinel -m -s /bin/bash sentinel && \
     chown -R sentinel:sentinel /app
 
-USER 10001:10001
+USER root
 
 ENV PYTHONPATH=/app \
     PYTHONUNBUFFERED=1 \
