@@ -1,6 +1,8 @@
 """Sentinel Model Training Pipeline.
 
 Trains, evaluates, logs artifacts to MLflow, and registers champion model.
+Operating thresholds and champion architecture are selected strictly on the validation partition.
+The holdout partition is evaluated once as an immutable evaluation gate.
 """
 
 import argparse
@@ -20,6 +22,7 @@ import mlflow
 import numpy as np
 import pandas as pd
 import shap
+import shap.explainers._tree as tree_mod
 import xgboost as xgb
 from mlflow.models.signature import infer_signature
 from mlflow.tracking import MlflowClient
@@ -33,6 +36,30 @@ from pipelines.training.split import split_temporal_data
 from pipelines.validation.contracts import validate_raw_transactions
 
 RANDOM_SEED = 42
+
+# Upstream compatibility patch for XGBoost 2.1+ and SHAP 0.46
+_orig_decode_ubjson = tree_mod.decode_ubjson_buffer
+
+
+def _safe_decode_ubjson_buffer(fd: Any) -> Any:
+    """Decode UBJSON buffer and strip bracket notation from base_score if present."""
+    jmodel = _orig_decode_ubjson(fd)
+    try:
+        has_param = (
+            isinstance(jmodel, dict)
+            and "learner" in jmodel
+            and "learner_model_param" in jmodel["learner"]
+        )
+        if has_param:
+            param = jmodel["learner"]["learner_model_param"]
+            if "base_score" in param and isinstance(param["base_score"], str):
+                param["base_score"] = param["base_score"].strip("[]")
+    except Exception:
+        pass
+    return jmodel
+
+
+tree_mod.decode_ubjson_buffer = _safe_decode_ubjson_buffer
 
 
 def get_git_sha() -> str:
@@ -124,7 +151,6 @@ def run_training(
 
     print(f"Loading transaction dataset from {data_path}...")
     if sample_size is not None and sample_size > 0:
-        # Load sample for quick benchmark / test run
         df = pd.read_csv(data_path, nrows=sample_size)
         print(f"Loaded sample of {len(df)} rows.")
     else:
@@ -183,7 +209,7 @@ def run_training(
         "models": {},
     }
 
-    best_holdout_pr_auc = -1.0
+    best_val_pr_auc = -1.0
     best_run_id = ""
     best_model_name = ""
 
@@ -196,20 +222,24 @@ def run_training(
             # Train
             model, scaler = train_model(m_type, X_train, y_train, scale_pos_weight)
 
-            # Evaluate on Validation
+            # Evaluate on Validation & Tune Decision Threshold exclusively on Validation
             val_probs = predict_probs(model, scaler, X_val)
             val_metrics = evaluate_predictions(y_val, val_probs)
+            val_threshold = float(val_metrics["optimal_threshold"])
 
-            # Evaluate on Fixed Holdout
+            # Evaluate on Fixed Holdout ONCE at the pre-determined validation threshold
             holdout_probs = predict_probs(model, scaler, X_holdout)
-            holdout_metrics = evaluate_predictions(y_holdout, holdout_probs)
+            holdout_metrics = evaluate_predictions(
+                y_holdout, holdout_probs, threshold=val_threshold
+            )
 
             print(f"Validation PR-AUC: {val_metrics['pr_auc']:.4f}")
+            print(f"Validation Threshold (tuned on val): {val_threshold:.3f}")
             print(f"Holdout PR-AUC:    {holdout_metrics['pr_auc']:.4f}")
             print(f"Holdout ROC-AUC:   {holdout_metrics['roc_auc']:.4f}")
             print(
-                f"Optimal Threshold: {holdout_metrics['optimal_threshold']:.3f} "
-                f"(Cost: ${holdout_metrics['total_cost_at_optimal']:.2f})"
+                f"Holdout Cost at Val Threshold ({val_threshold:.3f}): "
+                f"${holdout_metrics['total_cost_at_optimal']:.2f}"
             )
 
             # MLflow Tags
@@ -221,15 +251,23 @@ def run_training(
                 "synthetic_data_note",
                 "PaySim is synthetic; near-perfect scores reflect synthetic rules.",
             )
+            mlflow.set_tag(
+                "holdout_fraud_rate_note",
+                "Holdout fraud rate (1.54%) reflects volume drop in later steps.",
+            )
 
             # MLflow Parameters
             mlflow.log_params(
                 {
                     "model_type": m_type,
                     "train_rows": len(X_train),
+                    "val_rows": len(X_val),
                     "holdout_rows": len(X_holdout),
                     "fraud_count_train": pos_count,
                     "random_seed": RANDOM_SEED,
+                    "val_optimal_threshold": val_threshold,
+                    "cost_fp_assumed": val_metrics["cost_fp_unit"],
+                    "cost_fn_assumed": val_metrics["cost_fn_unit"],
                 }
             )
 
@@ -237,9 +275,11 @@ def run_training(
             mlflow.log_metrics(
                 {
                     "val_pr_auc": val_metrics["pr_auc"],
+                    "val_roc_auc": val_metrics["roc_auc"],
+                    "val_optimal_threshold": val_threshold,
+                    "val_total_cost": val_metrics["total_cost_at_optimal"],
                     "holdout_pr_auc": holdout_metrics["pr_auc"],
                     "holdout_roc_auc": holdout_metrics["roc_auc"],
-                    "holdout_optimal_threshold": holdout_metrics["optimal_threshold"],
                     "holdout_recall_at_1pct_fpr": holdout_metrics["recall_at_1pct_fpr"],
                     "holdout_f1": holdout_metrics["f1_at_optimal_threshold"],
                     "holdout_total_cost": holdout_metrics["total_cost_at_optimal"],
@@ -254,7 +294,7 @@ def run_training(
             shap_path = artifact_dir / f"shap_summary_{m_type}.png"
 
             if m_type in ["lightgbm", "xgboost"]:
-                print("Computing SHAP feature importance...")
+                print(f"Computing SHAP feature importance for {m_type}...")
                 try:
                     shap_sample = X_holdout.sample(
                         n=min(300, len(X_holdout)), random_state=RANDOM_SEED
@@ -274,6 +314,7 @@ def run_training(
                     plt.savefig(shap_path)
                     plt.close()
                     mlflow.log_artifact(str(shap_path), artifact_path="explainability")
+                    print(f"Logged SHAP artifact: {shap_path}")
                 except Exception as e:
                     print(f"Warning: SHAP explanation generation failed for {m_type}: {e}")
 
@@ -311,21 +352,26 @@ def run_training(
             results_summary["models"][m_type] = {
                 "run_id": run_id,
                 "val_pr_auc": val_metrics["pr_auc"],
+                "val_threshold": val_threshold,
+                "val_cost": val_metrics["total_cost_at_optimal"],
                 "holdout_pr_auc": holdout_metrics["pr_auc"],
                 "holdout_roc_auc": holdout_metrics["roc_auc"],
-                "optimal_threshold": holdout_metrics["optimal_threshold"],
-                "total_cost": holdout_metrics["total_cost_at_optimal"],
+                "holdout_cost_at_val_threshold": holdout_metrics["total_cost_at_optimal"],
                 "confusion_matrix": holdout_metrics["confusion_matrix"],
             }
 
-            if holdout_metrics["pr_auc"] > best_holdout_pr_auc:
-                best_holdout_pr_auc = holdout_metrics["pr_auc"]
+            # Select champion strictly based on validation performance
+            if val_metrics["pr_auc"] > best_val_pr_auc:
+                best_val_pr_auc = val_metrics["pr_auc"]
                 best_run_id = run_id
                 best_model_name = m_type
 
     # Register champion model if requested
     if register_champion and best_run_id:
-        print(f"\nRegistering {best_model_name} (Run ID: {best_run_id}) as champion...")
+        print(
+            f"\nRegistering {best_model_name} (Run ID: {best_run_id}) as champion "
+            f"based on validation PR-AUC ({best_val_pr_auc:.4f})..."
+        )
         model_uri = f"runs:/{best_run_id}/model"
         registered_model_name = "sentinel-fraud-model"
 
@@ -344,6 +390,8 @@ def run_training(
             "version": mv.version,
             "alias": "champion",
             "run_id": best_run_id,
+            "selection_basis": "validation_pr_auc",
+            "val_pr_auc": best_val_pr_auc,
         }
 
     # Save raw results JSON

@@ -13,7 +13,7 @@ from pipelines.features.engineering import (
 
 
 def test_batch_vs_single_serving_skew() -> None:
-    """Run 100 raw transactions through training path and serving path to assert zero skew."""
+    """Run 100 raw transactions through batch and serving paths to assert parity on inputs."""
     random.seed(1337)
     types = ["CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER"]
 

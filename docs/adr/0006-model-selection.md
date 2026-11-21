@@ -17,36 +17,45 @@ To establish our production baseline and candidate architecture, three models we
   - Train: steps 1–400 (5,787,030 rows)
   - Validation: steps 401–600 (472,017 rows)
   - Fixed Holdout: steps 601–743 (103,573 rows, SHA-256 `7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f`)
-- Evaluation metric: Precision-Recall Area Under Curve (PR-AUC) as headline metric.
-- Cost function: Asymmetric business loss optimization where unit False Negative cost ($250.00 unrecovered loss) heavily outweighs False Positive cost ($15.00 customer inquiry/review friction).
-  $$\text{Total Cost} = (\text{FP} \times 15) + (\text{FN} \times 250)$$
+- **Holdout Partition Fraud Rate Shift**: The overall PaySim fraud rate is ~0.13% (8,213 frauds in 6.36M rows). On the temporal holdout set (steps 601–743), the observed fraud rate rises to ~1.54% (1,600 frauds in 103,573 rows). This is caused by legitimate transaction volume decreasing in late simulation steps while fraud attempts occur at a constant frequency. This temporal volume and prior shift is documented and will be monitored by the drift engine in Phase 7.
+- **Strict Separation of Validation and Holdout Roles**:
+  - Model architecture selection and operating decision threshold tuning are performed **exclusively on the validation partition** (steps 401–600).
+  - The holdout partition is evaluated **strictly once** at the pre-determined validation threshold to produce unbiased, leakage-free performance metrics.
+- **Evaluation metric**: Precision-Recall Area Under Curve (PR-AUC) as headline metric.
+- **Cost Function & Parameter Assumptions**:
+  - The business cost matrix uses assumed operational weights:
+    - Modeled unit False Positive cost: $\$15.00$ (customer friction, investigation overhead).
+    - Modeled unit False Negative cost: $\$250.00$ (direct unrecovered fraud loss, chargeback fees).
+  - *Note:* These unit costs are modeled assumptions, not empirical business accounting data. The resulting cost figures represent modeled policy losses under this heuristic rather than real-world audited financial amounts.
+  $$\text{Modeled Total Cost} = (\text{FP} \times \$15.00) + (\text{FN} \times \$250.00)$$
 
 ## Empirical Benchmark Results
-All performance figures below are derived from raw empirical training run output `results/models/training_results_20261121_074511.json` evaluated against the fixed holdout partition:
+All performance figures below are derived from raw empirical training run output `results/models/training_results_20261121_082740.json`:
 
-| Model Architecture | Validation PR-AUC | Holdout PR-AUC | Holdout ROC-AUC | Optimal Threshold | Total Business Cost | Holdout Confusion Matrix (TN / FP / FN / TP) |
+| Model Architecture | Validation PR-AUC | Validation Tuned Threshold | Holdout PR-AUC | Holdout ROC-AUC | Holdout Cost at Val Threshold | Holdout Confusion Matrix (TN / FP / FN / TP) |
 |---|---|---|---|---|---|---|
-| **Baseline (Logistic Regression)** | 0.4563 | 0.5916 | 0.9833 | 0.750 | $110,335.00 | 98,084 / 3,889 / 208 / 1,392 |
-| **LightGBM** | 0.9675 | 0.9852 | 0.9998 | 0.850 | $2,650.00 | 101,813 / 160 / 1 / 1,599 |
-| **XGBoost** | **0.9758** | **0.9882** | **0.9995** | **0.890** | **$2,455.00** | 101,826 / 147 / 1 / 1,599 |
+| **Baseline (Logistic Regression)** | 0.4563 | 0.870 | 0.5916 | 0.9833 | $124,315.00 | 99,802 / 2,171 / 367 / 1,233 |
+| **LightGBM** | 0.9675 | 0.960 | 0.9852 | 0.9998 | $2,650.00 | 101,813 / 160 / 1 / 1,599 |
+| **XGBoost** | **0.9758** | **0.780** | **0.9882** | **0.9995** | **$2,485.00** | 101,824 / 149 / 1 / 1,599 |
 
 ## Decision
-1. **Register XGBoost as Champion Model**: XGBoost demonstrated the highest holdout PR-AUC (0.9882) and the lowest total financial cost ($2,455.00) with only 1 missed fraud in 103,573 transactions. It is registered in MLflow under `sentinel-fraud-model` version 1 with alias `champion`.
-2. **Retain LightGBM as Primary Challenger**: LightGBM performed comparably (Holdout PR-AUC 0.9852, cost $2,650.00) while offering faster tree inference. It is designated as the primary shadow/canary challenger for subsequent progressive rollouts.
-3. **Threshold by Cost Minimization**: Neither model will use an arbitrary 0.5 probability threshold. The operating decision boundary is calibrated via asymmetric cost minimization (0.890 for XGBoost, 0.850 for LightGBM).
-4. **Synthetic Data Realism Caveat**: High tree model PR-AUC scores (> 0.98) reflect deterministic generation rules of synthetic PaySim data (documented in ADR-0005) and are logged to MLflow under the tag `synthetic_data_note`.
+1. **Register XGBoost as Champion Model**: XGBoost demonstrated the highest validation PR-AUC (0.9758) and validation-selected holdout PR-AUC (0.9882) with the lowest modeled holdout loss ($2,485.00) catching 1,599 of 1,600 fraud attempts. It is registered in MLflow under `sentinel-fraud-model` version 2 with alias `champion`.
+2. **Retain LightGBM as Primary Challenger**: LightGBM performed comparably on validation (PR-AUC 0.9675) and holdout ($2,650.00 modeled cost) while offering faster tree inference. It is designated as the primary shadow/canary challenger for subsequent progressive rollouts.
+3. **Threshold Tuned Strictly on Validation**: Operating thresholds are determined solely on validation data (0.780 for XGBoost, 0.960 for LightGBM) by minimizing the modeled cost function, and then applied once to the holdout.
+4. **Complete Artifact Set**: Both tree models generate and persist SHAP summary plots (`shap_summary_lightgbm.png` and `shap_summary_xgboost.png`) logged directly to their MLflow run artifacts under `explainability/`. Upstream XGBoost 2.1+ / SHAP 0.46 base score serialization (`[5E-1]`) is resolved via a runtime UBJSON buffer decoding hook in the training pipeline.
+5. **Synthetic Data Realism Caveat**: High tree model PR-AUC scores (> 0.98) reflect deterministic generation rules of synthetic PaySim data (documented in ADR-0005) and are logged to MLflow under the tag `synthetic_data_note`.
 
 ## Consequences
 ### Positive
-- Massive cost reduction: tree-based models cut baseline fraud loss from $110,335.00 to $2,455.00 (97.8% cost reduction).
-- Low False Positives: Only 147 false alarms out of 101,973 legitimate transactions (0.14% FP rate) at optimal threshold.
-- MLflow Registry Integration: Versioned model artifacts, environment lockfiles (`uv.lock`), input examples, and model signatures are immutably tracked in S3 (MinIO) and Postgres.
+- Strict causal and tuning integrity: Decision threshold and champion selection were determined strictly on validation data, leaving holdout data completely untuned.
+- Low False Positives: Only 149 false alarms out of 101,973 legitimate transactions (0.146% FP rate) at validation threshold.
+- MLflow Registry Integration: Versioned model artifacts, environment lockfiles (`uv.lock`), input examples, SHAP plots, and model signatures are immutably tracked in S3 (MinIO) and Postgres.
+- Parity with Phase 5 gating: Every registered model now includes a complete artifact set (code, environment, signature, explainability plots).
 
 ### Negative / Trade-offs
-- Tree explainers on gradient boosting models require careful handling with newer XGBoost versions due to base score string representation variations (`[5E-1]`).
-- Model inference latency is higher than linear models (~10–25ms for tree evaluation vs < 2ms for logistic regression), which will be measured and benchmarked in Phase 2 during API development.
+- Model inference latency is higher than linear models (~10–25ms target for tree evaluation vs < 2ms for logistic regression), which will be measured and benchmarked in Phase 2 during API development.
 
 ---
 
 ### Plain-English Interview Defense
-> *"We trained and compared three candidate models on 5.78 million temporal transactions: balanced logistic regression, LightGBM, and XGBoost. Because fraud is rare (<0.15%), reporting accuracy is misleading—a zero-classifier gets 99.8% accuracy. We optimized for PR-AUC and an asymmetric business cost matrix where a missed fraud costs \$250 and a false review friction costs \$15. At optimal threshold (0.890), XGBoost achieved 0.9882 PR-AUC and cut total business loss from \$110,335 down to \$2,455 on the unseen holdout partition, catching 1,599 of 1,600 fraud attempts. XGBoost was registered as champion, with LightGBM retained as our fast shadow challenger."*
+> *"We trained and compared three candidate models on 5.78 million temporal transactions: balanced logistic regression, LightGBM, and XGBoost. Because fraud is rare (<0.15%), reporting accuracy is banned—a naive classifier gets 99.8% accuracy. We optimized for PR-AUC and an asymmetric modeled business cost matrix ($15 for false review friction, $250 for missed fraud loss). Crucially, to prevent data leakage, the decision threshold was tuned strictly on the validation partition (steps 401–600) and then evaluated once on the untouched holdout partition (steps 601–743). At the validation-tuned threshold (0.780), XGBoost achieved 0.9882 holdout PR-AUC and reduced modeled loss to $2,485, detecting 1,599 of 1,600 frauds. We registered XGBoost version 2 as our champion with complete SHAP explainability artifacts, keeping LightGBM as our shadow challenger."*

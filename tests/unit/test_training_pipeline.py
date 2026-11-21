@@ -79,7 +79,8 @@ def test_run_training_on_fixture_with_mocked_mlflow(tmp_path: Path) -> None:
         baseline_res = results["models"]["baseline"]
         assert "holdout_pr_auc" in baseline_res
         assert "holdout_roc_auc" in baseline_res
-        assert "optimal_threshold" in baseline_res
+        assert "val_threshold" in baseline_res
+        assert "holdout_cost_at_val_threshold" in baseline_res
         assert "confusion_matrix" in baseline_res
 
 

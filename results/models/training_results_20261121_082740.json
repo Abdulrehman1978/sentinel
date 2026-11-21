@@ -1,0 +1,72 @@
+{
+  "execution_time": "2026-11-21T08:23:26.873757+00:00",
+  "git_sha": "dc73b4f5f63918acdfa6627ec8f695d39101d3f6",
+  "data_path": "data/raw/paysim.csv",
+  "sample_size": null,
+  "environment": {
+    "os": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.11.18",
+    "processor": "x86_64",
+    "machine": "x86_64"
+  },
+  "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
+  "holdout_step_range": [
+    601,
+    743
+  ],
+  "models": {
+    "baseline": {
+      "run_id": "854b0649397b4de394fddda51cd24e21",
+      "val_pr_auc": 0.4563390121136229,
+      "val_threshold": 0.87,
+      "val_cost": 231350.0,
+      "holdout_pr_auc": 0.59160895702598,
+      "holdout_roc_auc": 0.9832882723858276,
+      "holdout_cost_at_val_threshold": 124315.0,
+      "confusion_matrix": {
+        "true_negatives": 99802,
+        "false_positives": 2171,
+        "false_negatives": 367,
+        "true_positives": 1233
+      }
+    },
+    "lightgbm": {
+      "run_id": "38197120208046f096ef7224e4d56750",
+      "val_pr_auc": 0.9674656614325068,
+      "val_threshold": 0.9600000000000001,
+      "val_cost": 10090.0,
+      "holdout_pr_auc": 0.9852022302065004,
+      "holdout_roc_auc": 0.9998272122277465,
+      "holdout_cost_at_val_threshold": 2650.0,
+      "confusion_matrix": {
+        "true_negatives": 101813,
+        "false_positives": 160,
+        "false_negatives": 1,
+        "true_positives": 1599
+      }
+    },
+    "xgboost": {
+      "run_id": "f6fc5495f9674b75ba79ccf02f2a438f",
+      "val_pr_auc": 0.9758214865090936,
+      "val_threshold": 0.78,
+      "val_cost": 9105.0,
+      "holdout_pr_auc": 0.9882017008393849,
+      "holdout_roc_auc": 0.9995310737891405,
+      "holdout_cost_at_val_threshold": 2485.0,
+      "confusion_matrix": {
+        "true_negatives": 101824,
+        "false_positives": 149,
+        "false_negatives": 1,
+        "true_positives": 1599
+      }
+    }
+  },
+  "champion": {
+    "model_name": "sentinel-fraud-model",
+    "version": "2",
+    "alias": "champion",
+    "run_id": "f6fc5495f9674b75ba79ccf02f2a438f",
+    "selection_basis": "validation_pr_auc",
+    "val_pr_auc": 0.9758214865090936
+  }
+}

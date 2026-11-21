@@ -1,0 +1,61 @@
+{
+  "metadata": {
+    "timestamp": "2026-11-21T08:28:52.238413+00:00",
+    "data_path": "data/raw/paysim.csv",
+    "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
+    "train_rows": 5787030,
+    "val_rows": 472017,
+    "holdout_rows": 103573,
+    "tolerance": 1e-05
+  },
+  "lightgbm": {
+    "max_prob_diff": 0.0,
+    "probs_match_within_tolerance": true,
+    "threshold_run1": 0.9600000000000001,
+    "threshold_run2": 0.9600000000000001,
+    "holdout_pr_auc_run1": 0.9852022302065004,
+    "holdout_pr_auc_run2": 0.9852022302065004,
+    "holdout_pr_auc_diff": 0.0,
+    "cost_diff": 0.0,
+    "holdout_cost_run1": 2650.0,
+    "holdout_cost_run2": 2650.0,
+    "confusion_matrix_run1": {
+      "true_negatives": 101813,
+      "false_positives": 160,
+      "false_negatives": 1,
+      "true_positives": 1599
+    },
+    "confusion_matrix_run2": {
+      "true_negatives": 101813,
+      "false_positives": 160,
+      "false_negatives": 1,
+      "true_positives": 1599
+    },
+    "reproducible": true
+  },
+  "xgboost": {
+    "max_prob_diff": 0.0,
+    "probs_match_within_tolerance": true,
+    "threshold_run1": 0.78,
+    "threshold_run2": 0.78,
+    "holdout_pr_auc_run1": 0.9882017008393849,
+    "holdout_pr_auc_run2": 0.9882017008393849,
+    "holdout_pr_auc_diff": 0.0,
+    "cost_diff": 0.0,
+    "holdout_cost_run1": 2485.0,
+    "holdout_cost_run2": 2485.0,
+    "confusion_matrix_run1": {
+      "true_negatives": 101824,
+      "false_positives": 149,
+      "false_negatives": 1,
+      "true_positives": 1599
+    },
+    "confusion_matrix_run2": {
+      "true_negatives": 101824,
+      "false_positives": 149,
+      "false_negatives": 1,
+      "true_positives": 1599
+    },
+    "reproducible": true
+  }
+}
