@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, "feat/*", "feat/**"]
+    branches: [main, "feat/*", "feat/**", "demo/*", "demo/**"]
     paths:
       - "services/**"
       - "pipelines/**"
@@ -16,7 +16,7 @@ on:
       - ".trivyignore"
       - ".checkov.yaml"
   pull_request:
-    branches: [main]
+    branches: [main, "feat/*", "feat/**"]
     paths:
       - "services/**"
       - "pipelines/**"
