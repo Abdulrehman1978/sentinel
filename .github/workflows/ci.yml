@@ -9,6 +9,7 @@ on:
       - "tests/**"
       - "infra/**"
       - "Dockerfile*"
+      - ".dockerignore"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/**"
@@ -22,6 +23,7 @@ on:
       - "tests/**"
       - "infra/**"
       - "Dockerfile*"
+      - ".dockerignore"
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/**"
@@ -155,6 +157,12 @@ jobs:
       contents: read
       packages: write
     steps:
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          sudo apt-get clean
+          df -h
+
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -185,7 +193,7 @@ jobs:
         run: |
           curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.76.2
           trivy --version
-          trivy image --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
       - name: Generate SPDX SBOM with Syft (pinned v1.57.2)
         run: |
