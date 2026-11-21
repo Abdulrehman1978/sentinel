@@ -1,0 +1,11 @@
+directory:
+  - .
+skip-path:
+  - .venv
+  - tests/fixtures
+framework:
+  - dockerfile
+  - github_actions
+compact: true
+quiet: true
+soft-fail: false

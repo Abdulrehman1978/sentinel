@@ -1,0 +1,51 @@
+# Upstream Debian Trixie unpatched OS package CVE exceptions
+# Audited: 2026-11-21 | Review due: 2027-02-19
+# Reference: docs/SECURITY_EXCEPTIONS.md
+# Compensating controls: unprivileged UID 10001, capability dropping (cap_drop: ALL),
+# read_only root filesystem, no OS ingress.
+
+# bsdutils / util-linux
+CVE-2026-76642
+CVE-2026-78408
+CVE-2026-78409
+CVE-2026-78410
+
+# libacl1 (symlink traversal in acl utility)
+CVE-2026-54369
+
+# curl / libcurl
+CVE-2026-12064
+CVE-2026-8458
+
+# Kerberos libraries (passive)
+CVE-2026-107364
+CVE-2026-112315
+CVE-2026-112316
+CVE-2026-112317
+CVE-2026-112318
+CVE-2026-112319
+CVE-2026-112320
+CVE-2026-112321
+CVE-2026-112322
+CVE-2026-112323
+CVE-2026-118380
+CVE-2026-119079
+CVE-2026-71199
+CVE-2026-71200
+
+# sqlite3 (embedded in standard library)
+CVE-2026-119373
+CVE-2026-119374
+CVE-2026-119379
+
+# openssl / libssl3t64 (QUIC memory leak in passive library)
+CVE-2026-124709
+
+# systemd passive libraries
+CVE-2026-16742
+
+# ncurses / terminal
+CVE-2025-69720
+
+# perl-base
+CVE-2026-9538

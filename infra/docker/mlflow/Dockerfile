@@ -10,4 +10,13 @@ RUN pip install --no-cache-dir \
     "psycopg[binary]==3.2.5" \
     boto3==1.35.0
 
+# Create unprivileged user (UID 10001)
+RUN groupadd -g 10001 mlflow && \
+    useradd -u 10001 -g mlflow -m -s /bin/bash mlflow
+
+USER 10001:10001
+
 EXPOSE 5000
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=3 \
+    CMD curl -f http://localhost:5000/health || exit 1

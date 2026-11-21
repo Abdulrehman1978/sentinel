@@ -66,6 +66,8 @@ class ModelManager:
         os.environ["AWS_ACCESS_KEY_ID"] = self.settings.aws_access_key_id
         os.environ["AWS_SECRET_ACCESS_KEY"] = self.settings.aws_secret_access_key
         os.environ["AWS_DEFAULT_REGION"] = self.settings.aws_default_region
+        os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "2")
+        os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "5")
         mlflow.set_tracking_uri(self.settings.mlflow_tracking_uri)
 
     def _load_model_artifact(self, model_uri: str) -> Any:
