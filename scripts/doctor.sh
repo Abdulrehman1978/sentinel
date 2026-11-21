@@ -22,8 +22,19 @@ check_cmd() {
     printf "Checking %-22s ... " "${cmd}"
     if command -v "${cmd}" >/dev/null 2>&1; then
         local version_output
-        version_output=$("${cmd}" --version 2>&1 | head -n 1 || true)
-        printf "%bPASSED%b (%s)\n" "${COLOR_GREEN}" "${COLOR_RESET}" "${version_output}"
+        if version_output=$("${cmd}" --version 2>&1 | head -n 1) && [ -n "${version_output}" ]; then
+            printf "%bPASSED%b (%s)\n" "${COLOR_GREEN}" "${COLOR_RESET}" "${version_output}"
+        else
+            if [ "${is_optional}" = "true" ]; then
+                printf "%bWARNING%b (%s CLI found but failed execution / not integrated)\n" "${COLOR_YELLOW}" "${COLOR_RESET}" "${cmd}"
+                printf "   -> Hint: %s\n" "${install_hint}"
+                WARNINGS=$((WARNINGS + 1))
+            else
+                printf "%bFAILED%b (%s CLI found but failed execution)\n" "${COLOR_RED}" "${COLOR_RESET}" "${cmd}"
+                printf "   -> Action: %s\n" "${install_hint}"
+                FAILURES=$((FAILURES + 1))
+            fi
+        fi
     else
         if [ "${is_optional}" = "true" ]; then
             printf "%bWARNING%b (Optional: %s)\n" "${COLOR_YELLOW}" "${COLOR_RESET}" "${required_desc}"
@@ -83,7 +94,7 @@ fi
 # Kubernetes Platform Tools (Phase 4 readiness)
 check_cmd "kind" "kind (Kubernetes in Docker)" "curl -Lo ./kind https://kind.sigs.k8s.io/dl/v0.33.0/kind-linux-amd64 && chmod +x ./kind && sudo mv ./kind /usr/local/bin/kind" true
 check_cmd "kubectl" "Kubernetes CLI" "curl -LO https://dl.k8s.io/release/v1.37.2/bin/linux/amd64/kubectl && chmod +x ./kubectl && sudo mv ./kubectl /usr/local/bin/kubectl" true
-check_cmd "helm" "Helm Package Manager" "curl https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash" true
+check_cmd "helm" "Helm Package Manager" "curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm | bash (ensure install matches pinned v4)" true
 
 # Memory check
 check_ram

@@ -27,7 +27,7 @@
 |---|---|---|---|---|
 | **kind** | `v0.33.0` | 2026-08-26 | https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0 | Lightweight local multi-node Kubernetes cluster runner inside Docker. |
 | **Kubernetes Node** | `v1.37.2` | 2026-10-28 | https://github.com/kubernetes/kubernetes/releases/tag/v1.37.2 | Current stable Kubernetes node target for local kind cluster. |
-| **Helm** | `v4.3.2` | 2026-11-13 | https://github.com/helm/helm/releases/tag/v4.3.2 | Kubernetes package manager for ecosystem charts. |
+| **Helm** | `v4.3.2` | 2026-11-13 | https://github.com/helm/helm/releases/tag/v4.3.2 | Kubernetes package manager for ecosystem charts. Note: installation hints and scripts must match the pinned major version (v4 vs legacy v3 get-helm-3 scripts). |
 | **Argo CD** | `v3.6.2` | 2026-11-18 | https://github.com/argoproj/argo-cd/releases/tag/v3.6.2 | Declarative GitOps deployment controller. |
 | **Argo Rollouts** | `v1.10.2` | 2026-11-04 | https://github.com/argoproj/argo-rollouts/releases/tag/v1.10.2 | Progressive delivery controller supporting automated canary analysis and rollback. |
 

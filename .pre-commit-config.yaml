@@ -20,5 +20,10 @@ repos:
     rev: v2.4.1
     hooks:
       - id: mypy
-        additional_dependencies: [pydantic>=2.10.0, pydantic-settings>=2.7.0]
+        additional_dependencies: [pytest>=8.3.0, pydantic>=2.10.0, pydantic-settings>=2.7.0]
         args: [--config-file=pyproject.toml]
+
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1
+    hooks:
+      - id: gitleaks
