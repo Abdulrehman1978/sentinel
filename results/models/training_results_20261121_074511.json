@@ -1,0 +1,67 @@
+{
+  "execution_time": "2026-11-21T07:40:59.211756+00:00",
+  "git_sha": "2102b15feb6715977d1f9268e93a03db45fc9087",
+  "data_path": "data/raw/paysim.csv",
+  "sample_size": null,
+  "environment": {
+    "os": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.11.18",
+    "processor": "x86_64",
+    "machine": "x86_64"
+  },
+  "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
+  "holdout_step_range": [
+    601,
+    743
+  ],
+  "models": {
+    "baseline": {
+      "run_id": "2d206ad3e8a3434f82d2354080713662",
+      "val_pr_auc": 0.4563390121136229,
+      "holdout_pr_auc": 0.59160895702598,
+      "holdout_roc_auc": 0.9832882723858276,
+      "optimal_threshold": 0.75,
+      "total_cost": 110335.0,
+      "confusion_matrix": {
+        "true_negatives": 98084,
+        "false_positives": 3889,
+        "false_negatives": 208,
+        "true_positives": 1392
+      }
+    },
+    "lightgbm": {
+      "run_id": "92027289245640659894928668fe1ac3",
+      "val_pr_auc": 0.9674656614325068,
+      "holdout_pr_auc": 0.9852022302065004,
+      "holdout_roc_auc": 0.9998272122277465,
+      "optimal_threshold": 0.85,
+      "total_cost": 2650.0,
+      "confusion_matrix": {
+        "true_negatives": 101813,
+        "false_positives": 160,
+        "false_negatives": 1,
+        "true_positives": 1599
+      }
+    },
+    "xgboost": {
+      "run_id": "80a0dc3e70234f0a8e528b03abe2b412",
+      "val_pr_auc": 0.9758214865090936,
+      "holdout_pr_auc": 0.9882017008393849,
+      "holdout_roc_auc": 0.9995310737891405,
+      "optimal_threshold": 0.89,
+      "total_cost": 2455.0,
+      "confusion_matrix": {
+        "true_negatives": 101826,
+        "false_positives": 147,
+        "false_negatives": 1,
+        "true_positives": 1599
+      }
+    }
+  },
+  "champion": {
+    "model_name": "sentinel-fraud-model",
+    "version": "1",
+    "alias": "champion",
+    "run_id": "80a0dc3e70234f0a8e528b03abe2b412"
+  }
+}

@@ -41,10 +41,16 @@ htmlcov/
 # Data & Models (never commit raw datasets or binaries)
 data/raw/*
 !data/raw/.gitkeep
+!data/raw/*.dvc
+!data/raw/.gitignore
 data/processed/*
 !data/processed/.gitkeep
+!data/processed/*.dvc
+!data/processed/.gitignore
 models/*
 !models/.gitkeep
+!models/*.dvc
+!models/.gitignore
 
 # DVC
 .dvc/cache
