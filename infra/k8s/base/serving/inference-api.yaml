@@ -1,0 +1,111 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference-api
+  namespace: sentinel-serving
+  labels:
+    app.kubernetes.io/name: inference-api
+    app.kubernetes.io/part-of: sentinel
+spec:
+  type: NodePort
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30080
+      name: http
+  selector:
+    app.kubernetes.io/name: inference-api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-api
+  namespace: sentinel-serving
+  labels:
+    app.kubernetes.io/name: inference-api
+    app.kubernetes.io/part-of: sentinel
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: inference-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: inference-api
+        app.kubernetes.io/part-of: sentinel
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: inference-api
+          image: ghcr.io/abdulrehman1978/sentinel-inference-api:541bee2
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: SENTINEL_HOST
+              value: "0.0.0.0"
+            - name: SENTINEL_PORT
+              value: "8000"
+            - name: SENTINEL_ENVIRONMENT
+              value: "dev"
+            - name: SENTINEL_MLFLOW_TRACKING_URI
+              value: "http://mlflow.sentinel-mlops.svc.cluster.local:5000"
+            - name: SENTINEL_MLFLOW_S3_ENDPOINT_URL
+              value: "http://minio.sentinel-data.svc.cluster.local:9000"
+            - name: SENTINEL_AWS_ACCESS_KEY_ID
+              value: "minioadmin"
+            - name: SENTINEL_AWS_SECRET_ACCESS_KEY
+              value: "minioadmin_password"
+            - name: SENTINEL_MODEL_NAME
+              value: "sentinel-fraud-model"
+            - name: SENTINEL_MODEL_ALIAS
+              value: "champion"
+            - name: SENTINEL_DATABASE_URL
+              value: "postgresql://sentinel:sentinel_password@postgres.sentinel-data.svc.cluster.local:5432/sentinel"
+            - name: SENTINEL_ASYNC_DATABASE_URL
+              value: "postgresql://sentinel:sentinel_password@postgres.sentinel-data.svc.cluster.local:5432/sentinel"
+            - name: AWS_ACCESS_KEY_ID
+              value: "minioadmin"
+            - name: AWS_SECRET_ACCESS_KEY
+              value: "minioadmin_password"
+            - name: MLFLOW_S3_ENDPOINT_URL
+              value: "http://minio.sentinel-data.svc.cluster.local:9000"
+          ports:
+            - containerPort: 8000
+              name: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

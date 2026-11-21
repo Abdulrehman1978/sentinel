@@ -38,3 +38,14 @@ spec:
       ports:
         - protocol: TCP
           port: 5000
+    # 3. Allow egress to MinIO in sentinel-data for model artifact retrieval
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-data
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: minio
+      ports:
+        - protocol: TCP
+          port: 9000

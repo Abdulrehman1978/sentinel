@@ -1,0 +1,56 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: argocd
+
+resources:
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.6.2/manifests/install.yaml
+
+patches:
+  # 1. Scale Dex to 0 to save ~150MB RAM
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-dex-server
+      spec:
+        replicas: 0
+    target:
+      kind: Deployment
+      name: argocd-dex-server
+
+  # 2. Scale Notifications Controller to 0 to save ~100MB RAM
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-notifications-controller
+      spec:
+        replicas: 0
+    target:
+      kind: Deployment
+      name: argocd-notifications-controller
+
+  # 3. Expose Argo CD Server on NodePort 30443 (bound to 127.0.0.1:8080 by Kind)
+  - target:
+      kind: Service
+      name: argocd-server
+    patch: |-
+      - op: replace
+        path: /spec/ports/0/nodePort
+        value: 30443
+      - op: replace
+        path: /spec/type
+        value: NodePort
+
+  # 4. Enable plain HTTP mode for local port-forwarded access
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cmd-params-cm
+      data:
+        server.insecure: "true"
+    target:
+      kind: ConfigMap
+      name: argocd-cmd-params-cm
