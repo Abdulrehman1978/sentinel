@@ -27,9 +27,18 @@
 - Numerical bounds are strictly enforced (`step >= 1`, `amount > 0.0`, `oldbalanceOrg >= 0.0`).
 - Error responses strictly follow the RFC 7807 Problem Details specification (`{"type": "...", "title": "Request Validation Error", "status": 422, "invalid_params": [...]}`), providing standard machine-readable diagnostics for client integrators.
 
+### 5. Shadow Evaluation Mode (Canary & Drift Precursor)
+- **Zero Impact on Client SLA**: When a candidate or challenger model is staged in the registry under the `challenger` alias, the inference service automatically loads it into memory alongside the champion.
+- **Dual Inference Execution**: The request is scored by both the active `champion` and the passive `challenger`. The champion score dictates the transaction authorization decision returned to the client, while both champion and challenger predictions are synchronously attached to the log payload (`shadow_score`, `shadow_decision`) and persisted to PostgreSQL.
+- **Why Shadow Mode Matters**: It allows data science and platform teams to evaluate challenger performance and latency on real live production transaction distributions without exposing users to potential false positives or model degradation.
+
+### 6. Model Provenance & Supply Chain Attack Surface Reduction
+- **Dirty-Tree Registration Guard**: To guarantee complete reproducibility, the training pipeline runs `git status --porcelain`. If any uncommitted changes exist in the working directory, the script refuses champion registration (`RuntimeError`). Every registered model in MLflow is immutably tagged with `git_sha` and `git_dirty=false`.
+- **Zero Application CVEs**: Build and packaging tooling (`wheel`, `pip`, `setuptools`) and default system site-packages are purged from the runtime container image in the multi-stage Docker build, reducing the Trivy scanner attack surface to 0 Python CVEs.
+
 ---
 
-## 5 Likely Technical Interview Questions & Defensible Answers
+## 7 Likely Technical Interview Questions & Defensible Answers
 
 ### Q1: "Why did you choose an asynchronous in-memory queue over writing prediction logs directly to the database or using Kafka?"
 **Answer:**
@@ -50,3 +59,11 @@
 ### Q5: "How does the API prevent training-serving skew when scoring individual transactions in real-time?"
 **Answer:**
 > *"We maintain a single canonical feature engineering package in `pipelines/features/engineering.py` that is imported directly by both our offline training pipeline and our online FastAPI service. The inference API calls `compute_features_single(dict)`, which executes the identical mathematical transformations, ratio calculations, and error-flag heuristics as the batch `compute_features_df(df)` function used during training. We enforce this contract with automated regression skew tests (`tests/skew/test_skew.py`) that pass transactions through both paths and assert that feature vectors match within a numerical tolerance of $10^{-5}$."*
+
+### Q6: "How does your shadow evaluation mode work in production and what are its trade-offs?"
+**Answer:**
+> *"When a candidate or challenger model is registered in MLflow under the `challenger` alias, the inference service automatically loads it into memory alongside the champion. Every incoming transaction is scored by both models in the same request context. Crucially, the transaction authorization decision and HTTP response returned to the customer are governed strictly by the champion model, preserving user experience and latency SLAs. Simultaneously, the challenger prediction (`shadow_score`, `shadow_decision`, `shadow_version`) is asynchronously persisted alongside the champion record in PostgreSQL. The trade-off is double the CPU inference cost per pod, but it provides continuous, risk-free validation on real-world traffic before canary routing or traffic shifting in Argo Rollouts."*
+
+### Q7: "Why did you purge system site-packages from the container image and how do you handle CVE exceptions?"
+**Answer:**
+> *"Standard base images like `python:3.11-slim` bundle system packaging tooling (`pip`, `wheel`, `setuptools`) under `/usr/local/lib/python3.11/site-packages/`, which frequently introduce known vulnerabilities (such as CVE-2026-24049 in `wheel`). Because our production container runs within an isolated, self-contained virtualenv (`/app/.venv`) created by `uv`, those system build utilities are completely redundant at runtime. Purging them during the multi-stage Docker build brings application-level Python vulnerabilities in Trivy to zero. For remaining unpatched Debian operating system packages with no upstream fix available, we document each one in `docs/SECURITY_EXCEPTIONS.md` with compensating controls (unprivileged UID 10001, no shell ingress, dropped capabilities) and a mandatory 90-day review schedule."*
