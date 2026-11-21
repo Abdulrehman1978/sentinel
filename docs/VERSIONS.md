@@ -65,3 +65,22 @@
 | **LightGBM** | `4.5.0` | 2024-07-08 | https://pypi.org/project/lightgbm/4.5.0/ | Fast gradient boosting decision tree engine. |
 | **XGBoost** | `3.2.0` | 2026-10-18 | https://pypi.org/project/xgboost/3.2.0/ | Champion tree model architecture. |
 | **SHAP** | `0.49.1` | 2026-08-14 | https://pypi.org/project/shap/0.49.1/ | Tree model explainability. Requires runtime UBJSON patch for XGBoost base_score (see KNOWN_LIMITATIONS.md). |
+
+## 8. GitHub Actions & CI Runners (Pinned Commit SHAs & Official Binaries)
+
+> Verified against the official GitHub REST API on **2026-11-21**.
+> Rule: All CI actions are pinned to immutable 40-character commit SHAs. Security tools are executed as pinned standalone binaries or pinned CLI tools to avoid third-party action licensing limitations and supply chain attacks.
+
+| Action / Tool | Pinned Commit SHA / Binary Version | Release Tag | Official Source URL | Justification |
+|---|---|---|---|---|
+| **actions/checkout** | `3d3c42e5aac5ba805825da76410c181273ba90b1` | `v7.0.1` | https://github.com/actions/checkout/releases/tag/v7.0.1 | Repository checkout for GitHub Actions runners. |
+| **actions/setup-python** | `6d4fd22b20465ccc0f7354476588e8df7c9ca0e0` | `v7.1.0` | https://github.com/actions/setup-python/releases/tag/v7.1.0 | Pinned Python runtime setup for CI jobs. |
+| **astral-sh/setup-uv** | `1db35dd8eee11c5894872e0b383ae6c406cf738d` | `v10.4.0` | https://github.com/astral-sh/setup-uv/releases/tag/v10.4.0 | Official uv installer with GitHub Actions runner caching. |
+| **docker/setup-buildx-action** | `f87e5991a6d7451dcb8d9637bfbc97413f497069` | `v4.4.1` | https://github.com/docker/setup-buildx-action/releases/tag/v4.4.1 | Docker Buildx configuration with BuildKit caching. |
+| **docker/login-action** | `8aa5831fb8d48d8f76594c7ddde61ae58019f550` | `v4.8.0` | https://github.com/docker/login-action/releases/tag/v4.8.0 | Authenticate to GitHub Container Registry (GHCR). |
+| **docker/build-push-action** | `c3c9e263c25d99ce0380d002d59b67737d91b0dc` | `v7.4.0` | https://github.com/docker/build-push-action/releases/tag/v7.4.0 | Build and push multi-stage container images to GHCR. |
+| **actions/upload-artifact** | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` | `v7.0.2` | https://github.com/actions/upload-artifact/releases/tag/v7.0.2 | Persist SPDX SBOM and test coverage artifacts. |
+| **Gitleaks (Binary)** | `v8.30.1` (`83d9cd684c87d95d656c1458ef04895a7f1cbd8e`) | `v8.30.1` | https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1 | Standalone binary executed directly to avoid org-level action licensing requirements. |
+| **Syft (Binary)** | `v1.57.2` (`1a72047fd46c72e0a12ee77e24b23d2316753d08`) | `v1.57.2` | https://github.com/anchore/syft/releases/tag/v1.57.2 | Official Syft binary for generating SPDX JSON Software Bill of Materials (SBOM). |
+| **Trivy (Binary)** | `v0.76.2` (`3f6334d223b52188324af3b9923b4249cd206652`) | `v0.76.2` | https://github.com/aquasecurity/trivy/releases/tag/v0.76.2 | Official Trivy scanner checking container image vulnerabilities against `.trivyignore`. |
+| **Checkov (CLI)** | `3.4.6` (`286946086f105c8edee1d9968823671da17b7242`) | `3.4.6` | https://github.com/bridgecrewio/checkov/releases/tag/3.4.6 | Static analysis CLI for Dockerfiles, compose files, and GitHub Actions workflows. |
