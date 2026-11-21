@@ -162,6 +162,30 @@ class ModelManager:
                     f"Successfully loaded champion model v{version} (run {run_id}, "
                     f"threshold {threshold:.3f}, holdout {holdout_hash[:8]})."
                 )
+
+                # 6. Attempt loading optional challenger model for shadow evaluation
+                try:
+                    challenger_mv = client.get_model_version_by_alias(model_name, "challenger")
+                    c_run_id = str(challenger_mv.run_id)
+                    c_version = str(challenger_mv.version)
+                    c_run = client.get_run(c_run_id)
+                    params = c_run.data.params
+                    tags = c_run.data.tags
+                    c_thresh_raw = params.get("val_optimal_threshold") or tags.get(
+                        "val_optimal_threshold"
+                    )
+                    c_thresh = float(c_thresh_raw) if c_thresh_raw is not None else 0.5
+                    c_model = self._load_model_artifact(f"models:/{model_name}@challenger")
+                    self._warmup_model(c_model)
+                    self.shadow_model = c_model
+                    self.shadow_version = c_version
+                    self.shadow_run_id = c_run_id
+                    self.shadow_threshold = c_thresh
+                    logger.info(f"Loaded shadow challenger model v{c_version} (run {c_run_id}).")
+                except Exception as ce:
+                    logger.info(f"No shadow challenger model loaded: {ce}")
+                    self.shadow_model = None
+
                 return
 
             except Exception as e:
@@ -208,6 +232,28 @@ class ModelManager:
             self.git_sha = git_sha
             self.loaded_at = datetime.now(UTC).isoformat()
             self.status = "ready"
+
+            # Attempt reloading shadow model
+            try:
+                challenger_mv = client.get_model_version_by_alias(self.model_name, "challenger")
+                c_run_id = str(challenger_mv.run_id)
+                c_version = str(challenger_mv.version)
+                c_run = client.get_run(c_run_id)
+                params = c_run.data.params
+                tags = c_run.data.tags
+                c_thresh_raw = params.get("val_optimal_threshold") or tags.get(
+                    "val_optimal_threshold"
+                )
+                c_thresh = float(c_thresh_raw) if c_thresh_raw is not None else 0.5
+                c_model = self._load_model_artifact(f"models:/{self.model_name}@challenger")
+                self._warmup_model(c_model)
+                self.shadow_model = c_model
+                self.shadow_version = c_version
+                self.shadow_run_id = c_run_id
+                self.shadow_threshold = c_thresh
+            except Exception as ce:
+                logger.info(f"No shadow model loaded during reload: {ce}")
+                self.shadow_model = None
 
             MODEL_LOAD_STATUS.labels(model_alias=self.model_alias).set(1)
             MODEL_RELOADS_TOTAL.labels(status="success").inc()

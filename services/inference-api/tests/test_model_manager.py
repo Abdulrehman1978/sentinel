@@ -80,7 +80,10 @@ def test_model_manager_startup_retry_backoff(mock_settings: Settings) -> None:
 
     assert manager.status == "ready"
     assert manager.model_version == "2"
-    assert mock_client.get_model_version_by_alias.call_count == 3
+    champion_calls = [
+        c for c in mock_client.get_model_version_by_alias.call_args_list if c.args[1] == "champion"
+    ]
+    assert len(champion_calls) == 3
 
 
 def test_failed_reload_preserves_last_known_good_model(mock_settings: Settings) -> None:

@@ -1,0 +1,43 @@
+{
+  "execution_time": "2026-11-21T10:01:58.167379+00:00",
+  "git_sha": "2d6df10f02e6f79b9c92771361d946cb79d6dd29",
+  "git_dirty": false,
+  "data_path": "data/raw/paysim.csv",
+  "sample_size": null,
+  "environment": {
+    "os": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "python": "3.11.18",
+    "processor": "x86_64",
+    "machine": "x86_64"
+  },
+  "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
+  "holdout_step_range": [
+    601,
+    743
+  ],
+  "models": {
+    "xgboost": {
+      "run_id": "daa01fff24a541dca7022d427671bd2c",
+      "val_pr_auc": 0.9758214865090936,
+      "val_threshold": 0.78,
+      "val_cost": 9105.0,
+      "holdout_pr_auc": 0.9882017008393849,
+      "holdout_roc_auc": 0.9995310737891405,
+      "holdout_cost_at_val_threshold": 2485.0,
+      "confusion_matrix": {
+        "true_negatives": 101824,
+        "false_positives": 149,
+        "false_negatives": 1,
+        "true_positives": 1599
+      }
+    }
+  },
+  "champion": {
+    "model_name": "sentinel-fraud-model",
+    "version": "3",
+    "alias": "champion",
+    "run_id": "daa01fff24a541dca7022d427671bd2c",
+    "selection_basis": "validation_pr_auc",
+    "val_pr_auc": 0.9758214865090936
+  }
+}
