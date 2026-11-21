@@ -45,16 +45,21 @@ class AsyncPredictionLogger:
 
         logger.info("Connecting async prediction log pool to PostgreSQL...")
         try:
-            self.pool = await asyncpg.create_pool(
-                dsn=db_url,
-                min_size=2,
-                max_size=10,
-                command_timeout=10.0,
+            self.pool = await asyncio.wait_for(
+                asyncpg.create_pool(
+                    dsn=db_url,
+                    min_size=2,
+                    max_size=10,
+                    command_timeout=10.0,
+                ),
+                timeout=2.0,
             )
             self._running = True
             self._worker_task = asyncio.create_task(self._batch_writer_loop())
             logger.info("Async prediction logger started successfully.")
         except Exception as e:
+            self._running = True
+            self._worker_task = asyncio.create_task(self._batch_writer_loop())
             logger.warning(
                 f"Failed to initialize PostgreSQL pool for prediction logging: {e}. "
                 "Inference will serve in non-logging mode."

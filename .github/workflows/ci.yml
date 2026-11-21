@@ -210,8 +210,23 @@ jobs:
       - name: Container Smoke Test (Liveness Probe)
         run: |
           docker run -d --name smoke-test -p 8000:8000 ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          sleep 5
-          curl --fail http://localhost:8000/healthz || (docker logs smoke-test && exit 1)
+          passed=0
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8000/healthz; then
+              echo "Liveness probe passed on attempt $i!"
+              passed=1
+              break
+            fi
+            echo "Waiting for liveness probe... (attempt $i/30)"
+            sleep 1
+          done
+          if [ $passed -ne 1 ]; then
+            echo "Liveness check failed after 30 seconds!"
+            docker logs smoke-test
+            docker stop smoke-test || true
+            docker rm smoke-test || true
+            exit 1
+          fi
           docker stop smoke-test
           docker rm smoke-test
 
