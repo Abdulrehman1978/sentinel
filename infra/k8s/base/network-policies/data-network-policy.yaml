@@ -28,3 +28,34 @@ spec:
       ports:
         - protocol: TCP
           port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: minio-policy
+  namespace: sentinel-data
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: minio
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # Allow S3 API traffic from sentinel-serving
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-serving
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: inference-api
+        # Allow S3 API traffic from sentinel-mlops
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-mlops
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mlflow
+      ports:
+        - protocol: TCP
+          port: 9000

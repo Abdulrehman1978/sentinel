@@ -33,8 +33,19 @@ else
     chmod 0750 /home/abdulrehman/.sentinel/kind-data/minio
 
     kind create cluster --config infra/kind/cluster-config.yaml
+    # Ensure exact non-root ownership on container volume mounts
+    docker exec "${CLUSTER_NAME}-control-plane" chown -R 70:70 /data/postgres
+    docker exec "${CLUSTER_NAME}-control-plane" chmod 0700 /data/postgres
+    docker exec "${CLUSTER_NAME}-control-plane" chown -R 65532:65532 /data/minio
+    docker exec "${CLUSTER_NAME}-control-plane" chmod 0750 /data/minio
     log_pass "Kind cluster '${CLUSTER_NAME}' created."
 fi
+
+# Ensure volume permissions are always intact even if cluster was already running
+docker exec "${CLUSTER_NAME}-control-plane" chown -R 70:70 /data/postgres 2>/dev/null || true
+docker exec "${CLUSTER_NAME}-control-plane" chmod 0700 /data/postgres 2>/dev/null || true
+docker exec "${CLUSTER_NAME}-control-plane" chown -R 65532:65532 /data/minio 2>/dev/null || true
+docker exec "${CLUSTER_NAME}-control-plane" chmod 0750 /data/minio 2>/dev/null || true
 
 # 2. Ensure Calico CNI is applied
 log_info "Ensuring Calico CNI (${CALICO_VERSION}) is applied..."
