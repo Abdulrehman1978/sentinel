@@ -16,7 +16,6 @@ RUN uv sync --frozen --no-dev --no-install-project
 FROM python:3.11-slim AS runtime
 
 RUN apt-get update && apt-get upgrade -y && apt-get install -y --no-install-recommends \
-    curl \
     libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/local/lib/python3.11/site-packages/* /usr/local/bin/pip* /usr/local/bin/wheel
@@ -49,6 +48,6 @@ ENV PYTHONPATH=/app \
 EXPOSE 8000
 
 HEALTHCHECK --interval=5s --timeout=3s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:8000/healthz || exit 1
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')" || exit 1
 
 CMD ["python", "-m", "uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]

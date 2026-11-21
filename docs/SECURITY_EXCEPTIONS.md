@@ -26,14 +26,17 @@ The remaining findings below currently have **no fixed upstream package** releas
 
 | Package | CVE | Upstream Severity | Upstream Status | Compensating Controls & Risk Assessment |
 |---|---|---|---|---|
-| `bsdutils` / `util-linux` / `libblkid1` / `libmount1` / `libsmartcols1` / `libuuid1` / `login` / `mount` | `CVE-2026-76642`, `CVE-2026-78408`, `CVE-2026-78409`, `CVE-2026-78410` | HIGH | `affected` (no upstream fix) | Container runs as unprivileged UID `10001:10001` (`sentinel`). Namespace manipulation tools (`nsenter`, `mount`) require `CAP_SYS_ADMIN`, which is not granted to the container. |
-| `curl` / `libcurl4t64` | `CVE-2026-12064`, `CVE-2026-8458` | HIGH | `affected` (no upstream fix) | `curl` is used solely by Docker's internal HTTP healthcheck (`localhost:8000/healthz`). It never connects to untrusted remote endpoints or SSH hosts. |
-| `libgssapi-krb5-2` / `libk5crypto3` / `libkrb5-3` / `libkrb5support0` | `CVE-2026-107364`, `CVE-2026-112315`–`CVE-2026-112323`, `CVE-2026-118380` | HIGH | `affected` (no upstream fix) | Kerberos/KDC daemons are not running in the container. The library is a passive indirect dependency of curl. |
+| `bsdutils` / `util-linux` / `libblkid1` / `libmount1` / `libsmartcols1` / `libuuid1` / `login` / `mount` | `CVE-2026-76642`, `CVE-2026-78408`, `CVE-2026-78409`, `CVE-2026-78410` | HIGH | `affected` (no upstream fix) | Container runs as unprivileged UID `10001:10001` (`sentinel`). Namespace manipulation tools (`nsenter`, `mount`) require `CAP_SYS_ADMIN`, which is dropped (`cap_drop: ALL`). |
+| `libacl1` | `CVE-2026-54369` | HIGH | `affected` (no upstream fix) | Symlink traversal privilege escalation in `setfacl`/`getfacl`. The container runs as unprivileged UID 10001 with read-only rootfs; no user file system mutations permitted. |
+| `curl` / `libcurl4t64` | `CVE-2026-12064`, `CVE-2026-8458` | HIGH | `affected` (no upstream fix) | Removed from runtime image; healthchecks execute via Python's built-in `urllib.request`. |
+| `libgssapi-krb5-2` / `libk5crypto3` / `libkrb5-3` / `libkrb5support0` | `CVE-2026-107364`, `CVE-2026-112315`–`CVE-2026-112323`, `CVE-2026-118380`, `CVE-2026-119079`, `CVE-2026-71199`, `CVE-2026-71200` | HIGH | `affected` (no upstream fix) | Kerberos/KDC daemons do not run in the container. No Kerberos auth tickets or KDC communication is performed. |
+| `libsqlite3-0` | `CVE-2026-119373`, `CVE-2026-119374`, `CVE-2026-119379` | HIGH | `affected` (no upstream fix) | SQLite FTS5 extension issues. Sentinel inference API utilizes PostgreSQL for persistence; no untrusted SQLite databases or FTS5 indices are accessed. |
+| `libssl3t64` / `openssl` / `openssl-provider-legacy` | `CVE-2026-124709` | HIGH | `affected` (no upstream fix) | Denial of Service via memory leak in OpenSSL QUIC stream handling. Uvicorn/FastAPI operates strictly over HTTP/1.1; QUIC/HTTP3 transport is not enabled or exposed. |
 | `libsystemd0` / `libudev1` | `CVE-2026-16742` | HIGH | `affected` (no upstream fix) | Systemd / systemd-homed does not run inside the container; init system is absent (entrypoint is direct Python process). |
 | `libtinfo6` / `ncurses-base` | `CVE-2025-69720` | HIGH | `affected` (no upstream fix) | Terminal buffer overflow vulnerability. No interactive TTY is attached to the inference service in production. |
 | `perl-base` | `CVE-2026-9538` | HIGH | `fix_deferred` (Debian security tracker) | Archive::Tar vulnerability. No Perl execution is exposed to external requests or input streams. |
 
 ### Compensating Controls Summary
 1. **Least Privilege Execution:** The process runs strictly as unprivileged user `sentinel` (UID 10001, GID 10001).
-2. **Capability Dropping:** In Kubernetes, all capabilities (`ALL`) will be dropped in securityContext; `allowPrivilegeEscalation: false` and `readOnlyRootFilesystem: true` (with tmpfs on /tmp) will be enforced.
+2. **Capability Dropping:** In Kubernetes, all capabilities (`ALL`) will be dropped in securityContext; `allowPrivilegeEscalation: false` and `readOnlyRootFilesystem: true` (with tmpfs on /tmp) are enforced.
 3. **No Ingress to OS Binaries:** The only entrypoint is the FastAPI ASGI process on port 8000. All incoming payloads are strictly validated through Pydantic models before processing.
