@@ -305,3 +305,81 @@ def test_warmup_model_varieties(mock_settings: Settings) -> None:
     mock_pred.predict.return_value = np.array([0])
     manager._warmup_model(mock_pred)
     assert mock_pred.predict.call_count == 1
+
+
+def test_shadow_mode_evaluation_with_divergent_models(mock_settings: Settings) -> None:
+    """Verify shadow mode evaluates divergent models without altering champion score."""
+    manager = ModelManager(mock_settings)
+    manager.status = "ready"
+    manager.decision_threshold = 0.70
+
+    # 1. Champion Model: Predicts High Fraud (0.95 -> FRAUD)
+    champion_mock = MagicMock()
+    champion_mock.predict_proba.return_value = np.array([[0.05, 0.95]])
+    manager.model = champion_mock
+
+    # 2. Challenger (Shadow) Model: Predicts Low Fraud (0.12 -> LEGITIMATE)
+    challenger_mock = MagicMock()
+    challenger_mock.predict_proba.return_value = np.array([[0.88, 0.12]])
+    manager.shadow_model = challenger_mock
+    manager.shadow_version = "v_challenger_1"
+    manager.shadow_run_id = "run_challenger_99"
+    manager.shadow_threshold = 0.50
+
+    sample_tx = {
+        "step": 1,
+        "type": "TRANSFER",
+        "amount": 1000.0,
+        "nameOrig": "C123",
+        "oldbalanceOrg": 1000.0,
+        "nameDest": "C456",
+        "oldbalanceDest": 0.0,
+    }
+
+    fraud_prob, decision, shadow_res, feats = manager.predict(sample_tx)
+
+    # Assert Champion Decision & Score are completely untouched
+    assert fraud_prob == 0.95
+    assert decision == "FRAUD"
+
+    # Assert Shadow Evaluation captures the divergent prediction
+    assert shadow_res is not None
+    assert shadow_res["shadow_score"] == 0.12
+    assert shadow_res["shadow_decision"] == "LEGITIMATE"
+    assert shadow_res["shadow_version"] == "v_challenger_1"
+    assert shadow_res["shadow_score"] != fraud_prob  # Proves deliberate divergence
+
+
+def test_shadow_mode_failure_never_alters_champion_response(mock_settings: Settings) -> None:
+    """Verify that any shadow model exception is swallowed and never alters champion inference."""
+    manager = ModelManager(mock_settings)
+    manager.status = "ready"
+    manager.decision_threshold = 0.70
+
+    champion_mock = MagicMock()
+    champion_mock.predict_proba.return_value = np.array([[0.05, 0.95]])
+    manager.model = champion_mock
+
+    # Broken shadow model that raises an unexpected exception
+    broken_shadow = MagicMock()
+    broken_shadow.predict_proba.side_effect = RuntimeError("Broken shadow model weight matrix")
+    manager.shadow_model = broken_shadow
+    manager.shadow_version = "v_broken"
+
+    sample_tx = {
+        "step": 1,
+        "type": "TRANSFER",
+        "amount": 1000.0,
+        "nameOrig": "C123",
+        "oldbalanceOrg": 1000.0,
+        "nameDest": "C456",
+        "oldbalanceDest": 0.0,
+    }
+
+    # Should not raise exception
+    fraud_prob, decision, shadow_res, feats = manager.predict(sample_tx)
+
+    # Primary response is still 100% valid
+    assert fraud_prob == 0.95
+    assert decision == "FRAUD"
+    assert shadow_res is None  # Handled safely

@@ -86,6 +86,14 @@ services:
     image: sentinel-inference-api:v1.0.0
     container_name: sentinel-inference-api
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+      - /home/sentinel:rw,noexec,nosuid,size=64m
     depends_on:
       postgres:
         condition: service_healthy

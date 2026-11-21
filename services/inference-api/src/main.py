@@ -20,6 +20,7 @@ from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
+from starlette.concurrency import run_in_threadpool
 
 from pipelines.features.engineering import FEATURE_NAMES
 
@@ -237,7 +238,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tx_dict = tx.model_dump()
 
         try:
-            fraud_prob, decision, shadow_res, feats = model_mgr.predict(tx_dict)
+            fraud_prob, decision, shadow_res, feats = await run_in_threadpool(
+                model_mgr.predict, tx_dict
+            )
         except Exception as e:
             logger.error(f"Prediction scoring failed: {e}")
             PREDICTIONS_TOTAL.labels(

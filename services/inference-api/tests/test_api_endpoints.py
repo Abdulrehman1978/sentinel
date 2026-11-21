@@ -1,6 +1,7 @@
 """End-to-end endpoint tests for Sentinel Inference API using sample fixtures."""
 
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import pandas as pd
@@ -8,11 +9,17 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from src.config import Settings
-from src.main import create_app
+from src.main import create_app, limiter
 
 FIXTURE_PATH = (
     Path(__file__).parent.parent.parent.parent / "tests" / "fixtures" / "paysim_sample.csv"
 )
+
+
+@pytest.fixture(autouse=True)
+def reset_rate_limiter() -> None:
+    """Reset shared rate limiter state before each test."""
+    limiter.reset()
 
 
 @pytest.fixture
@@ -317,3 +324,89 @@ async def test_rate_limiting_enforced() -> None:
         problem = r3.json()
         assert problem["title"] == "Too Many Requests"
         assert problem["status"] == 429
+
+
+@pytest.mark.asyncio
+async def test_predict_endpoint_triggers_504_gateway_timeout() -> None:
+    """Verify POST /v1/predict returns 504 RFC 7807 when handler duration exceeds timeout limit."""
+    import time
+
+    settings = Settings(
+        request_timeout_seconds=0.03,  # 30ms strict timeout
+    )
+    app = create_app(settings)
+
+    mock_mgr = MagicMock()
+    mock_mgr.status = "ready"
+    mock_mgr.model = MagicMock()
+    mock_mgr.model_name = "sentinel-fraud-model"
+    mock_mgr.model_version = "3"
+    mock_mgr.model_run_id = "timeout_run"
+    mock_mgr.decision_threshold = 0.78
+
+    def slow_predict(*args: Any, **kwargs: Any) -> Any:
+        time.sleep(0.08)  # 80ms sleep > 30ms limit
+        return (0.95, "FRAUD", None, {})
+
+    mock_mgr.predict.side_effect = slow_predict
+    app.state.model_manager = mock_mgr
+    app.state.prediction_logger = MagicMock()
+
+    payload = {
+        "step": 1,
+        "type": "TRANSFER",
+        "amount": 5000.0,
+        "nameOrig": "C1",
+        "oldbalanceOrg": 5000.0,
+        "nameDest": "C2",
+        "oldbalanceDest": 0.0,
+    }
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post("/v1/predict", json=payload)
+        assert resp.status_code == 504
+        problem = resp.json()
+        assert problem["title"] == "Request Timeout"
+        assert problem["status"] == 504
+        assert "exceeded timeout limit" in problem["detail"]
+
+
+@pytest.mark.asyncio
+async def test_predict_endpoint_shadow_mode_divergence_invariance(test_app: FastAPI) -> None:
+    """Verify /v1/predict returns champion score unaltered with divergent shadow score."""
+    divergent_shadow = {
+        "shadow_version": "1",
+        "shadow_run_id": "challenger_run_v1",
+        "shadow_score": 0.0823,
+        "shadow_decision": "LEGITIMATE",
+        "shadow_threshold": 0.50,
+    }
+    # Champion predicts FRAUD (0.98), Shadow predicts LEGITIMATE (0.0823)
+    test_app.state.model_manager.predict.return_value = (0.98, "FRAUD", divergent_shadow, {})
+
+    payload = {
+        "step": 1,
+        "type": "TRANSFER",
+        "amount": 5000.0,
+        "nameOrig": "C1",
+        "oldbalanceOrg": 5000.0,
+        "nameDest": "C2",
+        "oldbalanceDest": 0.0,
+    }
+
+    transport = ASGITransport(app=test_app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.post("/v1/predict", json=payload)
+        assert resp.status_code == 200
+        data = resp.json()
+
+        # 1. Primary response matches Champion exactly
+        assert data["fraud_probability"] == 0.98
+        assert data["decision"] == "FRAUD"
+
+        # 2. Shadow evaluation matches divergent challenger
+        assert data["shadow_evaluation"] is not None
+        assert data["shadow_evaluation"]["shadow_score"] == 0.0823
+        assert data["shadow_evaluation"]["shadow_decision"] == "LEGITIMATE"
+        assert data["shadow_evaluation"]["shadow_score"] != data["fraud_probability"]
