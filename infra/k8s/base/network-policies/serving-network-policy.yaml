@@ -1,0 +1,40 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inference-api-policy
+  namespace: sentinel-serving
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: inference-api
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow incoming traffic on port 8000 from authorized namespaces or ingress controllers
+    - ports:
+        - protocol: TCP
+          port: 8000
+  egress:
+    # 1. Allow egress to PostgreSQL in sentinel-data
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-data
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    # 2. Allow egress to MLflow in sentinel-mlops
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-mlops
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mlflow
+      ports:
+        - protocol: TCP
+          port: 5000

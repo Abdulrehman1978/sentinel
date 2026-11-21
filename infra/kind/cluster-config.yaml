@@ -1,0 +1,23 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: sentinel
+networking:
+  disableDefaultCNI: true  # Required for Calico CNI NetworkPolicy enforcement
+  podSubnet: "192.168.0.0/16"
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8000
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+      - containerPort: 30443
+        hostPort: 8080
+        listenAddress: "127.0.0.1"
+        protocol: TCP
+    extraMounts:
+      - hostPath: /home/abdulrehman/.sentinel/kind-data/postgres
+        containerPath: /data/postgres
+      - hostPath: /home/abdulrehman/.sentinel/kind-data/minio
+        containerPath: /data/minio

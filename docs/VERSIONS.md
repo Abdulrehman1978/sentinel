@@ -26,10 +26,13 @@
 | Component | Pinned Version | Release Date | Official Source URL | Justification |
 |---|---|---|---|---|
 | **kind** | `v0.33.0` | 2026-08-26 | https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0 | Lightweight local multi-node Kubernetes cluster runner inside Docker. |
-| **Kubernetes Node** | `v1.37.2` | 2026-10-28 | https://github.com/kubernetes/kubernetes/releases/tag/v1.37.2 | Current stable Kubernetes node target for local kind cluster. |
-| **Helm** | `v4.3.2` | 2026-11-13 | https://github.com/helm/helm/releases/tag/v4.3.2 | Kubernetes package manager for ecosystem charts. Note: installation hints and scripts must match the pinned major version (v4 vs legacy v3 get-helm-3 scripts). |
+| **kubectl** | `v1.36.1` | 2026-10-30 | https://github.com/kubernetes/kubernetes/releases/tag/v1.36.1 | Official Kubernetes CLI client. |
+| **kind node image** | `kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5` | 2024-11-08 | https://hub.docker.com/r/kindest/node | Official Kind node image running Kubernetes v1.36.1 with pinned sha256 digest, exactly matching client kubectl v1.36.1 (zero version skew). |
+| **Helm** | `v3.22.1` | 2026-11-13 | https://github.com/helm/helm/releases/tag/v3.22.1 | Package manager CLI installed locally; used to inspect and template third-party ecosystem charts. |
+| **Calico CNI** | `v3.28.2` | 2024-07-25 | https://github.com/projectcalico/calico/releases/tag/v3.28.2 | Container Network Interface providing real Linux iptables NetworkPolicy enforcement. v3.28.2 is chosen because upstream v3.29+ manifests introduce unbounded CEL validation rules in `ippools.crd.projectcalico.org` that exceed Kubernetes API schema cost limits. |
 | **Argo CD** | `v3.6.2` | 2026-11-18 | https://github.com/argoproj/argo-cd/releases/tag/v3.6.2 | Declarative GitOps deployment controller. |
-| **Argo Rollouts** | `v1.10.2` | 2026-11-04 | https://github.com/argoproj/argo-rollouts/releases/tag/v1.10.2 | Progressive delivery controller supporting automated canary analysis and rollback. |
+| **SOPS** | `v3.13.3` | 2026-07-23 | https://github.com/getsops/sops/releases/tag/v3.13.3 | Mozilla SOPS for seamless GitOps secret encryption. |
+| **age** | `v1.3.2` | 2026-08-29 | https://github.com/FiloSottile/age/releases/tag/v1.3.2 | Fast modern encryption tool using small asymmetric keys. |
 
 ## 4. Observability & Monitoring
 

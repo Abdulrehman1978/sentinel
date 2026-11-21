@@ -1,4 +1,4 @@
-.PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train
+.PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train cluster-up cluster-down test-netpol k8s-dev
 
 SHELL := /usr/bin/env bash
 
@@ -11,14 +11,20 @@ help:
 	@echo "  make lint           Run static linting and type checking (ruff, mypy)"
 	@echo "  make format         Automatically format code and fix lint issues"
 	@echo "  make test           Execute test suite with coverage report"
-	@echo "  make storage-up     Start local MinIO, Postgres, and MLflow services"
+	@echo "  make storage-up     Start local MinIO, Postgres, and MLflow services (Docker Compose)"
 	@echo "  make storage-down   Stop local storage services"
 	@echo "  make train          Run model training pipeline (supports ARGS=...)"
 	@echo "  make clean          Remove temporary caches and build artifacts"
 	@echo ""
-	@echo "Platform operations (Available in upcoming phases):"
-	@echo "  make up             Start kind cluster and core infrastructure (Phase 4)"
-	@echo "  make down           Tear down local kind cluster (Phase 4)"
+	@echo "Kubernetes & GitOps operations (Phase 4):"
+	@echo "  make cluster-up     Start local kind cluster with Calico CNI and dev overlays"
+	@echo "  make cluster-down   Tear down local kind cluster"
+	@echo "  make test-netpol    Run Calico NetworkPolicy & PSA verification suite"
+	@echo "  make k8s-dev        Apply dev Kustomize overlay (namespaces, policies)"
+	@echo "  make up             Start local kind cluster and base infrastructure"
+	@echo "  make down           Tear down local kind cluster"
+	@echo ""
+	@echo "Platform operations (Upcoming phases):"
 	@echo "  make demo           Run end-to-end automated closed-loop demonstration"
 
 doctor:
@@ -61,11 +67,21 @@ clean:
 	@rm -rf .pytest_cache .mypy_cache .ruff_cache htmlcov .coverage results/artifacts
 	@find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 
-up:
-	@echo "Phase 4 will implement local kind cluster bootstrap ('make up')."
+cluster-up:
+	@./scripts/bootstrap_kind.sh
 
-down:
-	@echo "Phase 4 will implement local kind cluster teardown ('make down')."
+cluster-down:
+	@kind delete cluster --name sentinel
+
+test-netpol:
+	@./scripts/test_network_policies.sh
+
+k8s-dev:
+	@kubectl apply -k infra/k8s/overlays/dev
+
+up: cluster-up
+
+down: cluster-down
 
 demo:
 	@echo "Phase 8/11 will implement the automated closed-loop demo ('make demo')."

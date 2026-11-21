@@ -21,8 +21,16 @@ check_cmd() {
 
     printf "Checking %-22s ... " "${cmd}"
     if command -v "${cmd}" >/dev/null 2>&1; then
-        local version_output
-        if version_output=$("${cmd}" --version 2>&1 | head -n 1) && [ -n "${version_output}" ]; then
+        local version_output=""
+        if [ "${cmd}" = "kubectl" ]; then
+            version_output=$(kubectl version --client 2>&1 | head -n 1) || true
+        elif [ "${cmd}" = "helm" ]; then
+            version_output=$(helm version --short 2>&1 | head -n 1) || true
+        else
+            version_output=$("${cmd}" --version 2>&1 | head -n 1) || true
+        fi
+
+        if [ -n "${version_output}" ] && [[ ! "${version_output}" =~ (error|unknown\ flag|unknown\ command) ]]; then
             printf "%bPASSED%b (%s)\n" "${COLOR_GREEN}" "${COLOR_RESET}" "${version_output}"
         else
             if [ "${is_optional}" = "true" ]; then
@@ -66,11 +74,12 @@ check_ram() {
         mem_total_kb=$(grep MemTotal /proc/meminfo | awk '{print $2}')
         local mem_total_gb
         mem_total_gb=$(awk "BEGIN {printf \"%.1f\", ${mem_total_kb}/1024/1024}")
-        if [ "${mem_total_kb}" -lt 12000000 ]; then
-            printf "%bWARNING%b (Detected %s GB; recommended >= 16 GB for full stack)\n" "${COLOR_YELLOW}" "${COLOR_RESET}" "${mem_total_gb}"
+        # 10 GB local baseline (WSL .wslconfig memory=10GB yields ~9.7 GB usable; threshold >= 9.0 GB)
+        if [ "${mem_total_kb}" -lt 9000000 ]; then
+            printf "%bWARNING%b (Detected %s GB; recommended >= 9.0 GB allocation for local stack)\n" "${COLOR_YELLOW}" "${COLOR_RESET}" "${mem_total_gb}"
             WARNINGS=$((WARNINGS + 1))
         else
-            printf "%bPASSED%b (Detected %s GB)\n" "${COLOR_GREEN}" "${COLOR_RESET}" "${mem_total_gb}"
+            printf "%bPASSED%b (Detected %s GB; meets >= 9.0 GB allocation threshold)\n" "${COLOR_GREEN}" "${COLOR_RESET}" "${mem_total_gb}"
         fi
     else
         printf "%bSKIPPED%b (Unable to read /proc/meminfo)\n" "${COLOR_YELLOW}" "${COLOR_RESET}"
