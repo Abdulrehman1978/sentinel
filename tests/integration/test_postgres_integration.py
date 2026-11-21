@@ -1,4 +1,5 @@
 import os
+import socket
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,9 +19,19 @@ ALEMBIC_INI_PATH = (
 )
 
 
+def is_postgres_available() -> bool:
+    try:
+        with socket.create_connection(("localhost", 5432), timeout=0.5):
+            return True
+    except OSError:
+        return False
+
+
 @pytest.fixture(scope="module")
 def run_migrations() -> None:
     """Run Alembic migrations on test database prior to integration assertions."""
+    if not is_postgres_available():
+        pytest.skip("PostgreSQL offline on localhost:5432 - run 'make storage-up'")
     alembic_cfg = Config(str(ALEMBIC_INI_PATH))
     alembic_cfg.set_main_option("sqlalchemy.url", TEST_DB_URL)
     command.upgrade(alembic_cfg, "head")

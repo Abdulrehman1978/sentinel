@@ -21,8 +21,16 @@ check_cmd() {
 
     printf "Checking %-22s ... " "${cmd}"
     if command -v "${cmd}" >/dev/null 2>&1; then
-        local version_output
-        if version_output=$("${cmd}" --version 2>&1 | head -n 1) && [ -n "${version_output}" ]; then
+        local version_output=""
+        if [ "${cmd}" = "kubectl" ]; then
+            version_output=$(kubectl version --client 2>&1 | head -n 1) || true
+        elif [ "${cmd}" = "helm" ]; then
+            version_output=$(helm version --short 2>&1 | head -n 1) || true
+        else
+            version_output=$("${cmd}" --version 2>&1 | head -n 1) || true
+        fi
+
+        if [ -n "${version_output}" ] && [[ ! "${version_output}" =~ (error|unknown\ flag|unknown\ command) ]]; then
             printf "%bPASSED%b (%s)\n" "${COLOR_GREEN}" "${COLOR_RESET}" "${version_output}"
         else
             if [ "${is_optional}" = "true" ]; then
