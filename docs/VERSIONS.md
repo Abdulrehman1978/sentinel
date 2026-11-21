@@ -1,0 +1,56 @@
+# Pinned Dependency & Tooling Versions
+
+> All versions verified against official release channels on **2026-11-21**.
+> Rule: Never use `latest` tags. Record version, verification date, source URL, and justification.
+
+## 1. Programming Languages & Core Tooling
+
+| Component | Pinned Version | Release Date | Official Source URL | Justification |
+|---|---|---|---|---|
+| **Python** | `3.11.18` | 2026-10-15 | https://www.python.org/downloads/release/python-31118/ | Maximum stability and pre-built binary wheel support across LightGBM, XGBoost, and MLflow. |
+| **uv** | `0.13.9` | 2026-11-15 | https://github.com/astral-sh/uv/releases/tag/0.13.9 | Blazing-fast dependency resolver and deterministic environment manager written in Rust. |
+| **GNU Make** | `4.3` | Native Ubuntu 24.04 | https://www.gnu.org/software/make/ | Standard reproducible CLI command entrypoint across development and CI. |
+
+## 2. Code Quality & Testing Tools (Python)
+
+| Tool | Pinned Version | Release Date | Official Source URL | Justification |
+|---|---|---|---|---|
+| **Ruff** | `0.17.6` | 2026-11-19 | https://pypi.org/project/ruff/0.17.6/ | Fast linter and code formatter replacing Black, Flake8, and isort. |
+| **Mypy** | `2.4.1` | 2026-10-28 | https://pypi.org/project/mypy/2.4.1/ | Static type-checker enforcing strict typing across services and pipelines. |
+| **Pytest** | `9.2.0` | 2026-10-27 | https://pypi.org/project/pytest/9.2.0/ | Python unit and integration testing runner. |
+| **Pydantic** | `2.14.4` | 2026-11-10 | https://pypi.org/project/pydantic/2.14.4/ | Request/response schema validation for services. |
+| **Pydantic-Settings** | `2.16.3` | 2026-11-12 | https://pypi.org/project/pydantic-settings/2.16.3/ | 12-factor typed environment configuration. |
+
+## 3. Kubernetes & Cloud Native Platform
+
+| Component | Pinned Version | Release Date | Official Source URL | Justification |
+|---|---|---|---|---|
+| **kind** | `v0.33.0` | 2026-08-26 | https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0 | Lightweight local multi-node Kubernetes cluster runner inside Docker. |
+| **Kubernetes Node** | `v1.37.2` | 2026-10-28 | https://github.com/kubernetes/kubernetes/releases/tag/v1.37.2 | Current stable Kubernetes node target for local kind cluster. |
+| **Helm** | `v4.3.2` | 2026-11-13 | https://github.com/helm/helm/releases/tag/v4.3.2 | Kubernetes package manager for ecosystem charts. |
+| **Argo CD** | `v3.6.2` | 2026-11-18 | https://github.com/argoproj/argo-cd/releases/tag/v3.6.2 | Declarative GitOps deployment controller. |
+| **Argo Rollouts** | `v1.10.2` | 2026-11-04 | https://github.com/argoproj/argo-rollouts/releases/tag/v1.10.2 | Progressive delivery controller supporting automated canary analysis and rollback. |
+
+## 4. Observability & Monitoring
+
+| Component | Pinned Version | Release Date | Official Source URL | Justification |
+|---|---|---|---|---|
+| **Prometheus** | `v3.16.0` | 2026-11-05 | https://github.com/prometheus/prometheus/releases/tag/v3.16.0 | Metrics collection, recording rules, and SLO alert evaluation. |
+| **Grafana** | `v13.3.1` | 2026-11-10 | https://github.com/grafana/grafana/releases/tag/v13.3.1 | Observability visualization provisioned strictly as code. |
+
+## 5. Security & Scanning Tooling
+
+| Component | Pinned Version | Release Date | Official Source URL | Justification |
+|---|---|---|---|---|
+| **Trivy** | `v0.76.2` | 2026-11-05 | https://github.com/aquasecurity/trivy/releases/tag/v0.76.2 | Container image and filesystem vulnerability scanner. |
+| **Checkov** | `3.4.6` | 2026-11-19 | https://github.com/bridgecrewio/checkov/releases/tag/3.4.6 | Static analysis for Kubernetes manifests and IaC. |
+| **Gitleaks** | `v8.30.1` | 2026-03-21 | https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1 | Secret and credential scanning in Git commits. |
+| **Syft** | `v1.57.2` | 2026-11-16 | https://github.com/anchore/syft/releases/tag/v1.57.2 | Software Bill of Materials (SBOM) generator. |
+
+## 6. MLOps Ecosystem (Upcoming Phases)
+
+| Component | Pinned Version | Release Date | Official Source URL | Justification |
+|---|---|---|---|---|
+| **MLflow** | `3.18.0` | 2026-11-03 | https://pypi.org/project/mlflow/3.18.0/ | Experiment tracking and centralized model registry. |
+| **Great Expectations** | `1.25.0` | 2026-11-12 | https://pypi.org/project/great-expectations/1.25.0/ | Data quality validation contracts. |
+| **Evidently** | `0.7.23` | 2026-09-11 | https://pypi.org/project/evidently/0.7.23/ | Statistical drift and model quality evaluation. |
