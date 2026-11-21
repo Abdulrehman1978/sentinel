@@ -3,3 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../base
+
+images:
+  - name: ghcr.io/abdulrehman1978/sentinel-inference-api
+    newTag: v1.0.1
