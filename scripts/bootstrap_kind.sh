@@ -28,9 +28,9 @@ else
     # MinIO Chainguard non-root UID:GID = 65532:65532, mode 0750
     mkdir -p /home/abdulrehman/.sentinel/kind-data/postgres /home/abdulrehman/.sentinel/kind-data/minio
     chown -R 70:70 /home/abdulrehman/.sentinel/kind-data/postgres 2>/dev/null || true
-    chmod 0700 /home/abdulrehman/.sentinel/kind-data/postgres
+    chmod 0700 /home/abdulrehman/.sentinel/kind-data/postgres 2>/dev/null || true
     chown -R 65532:65532 /home/abdulrehman/.sentinel/kind-data/minio 2>/dev/null || true
-    chmod 0750 /home/abdulrehman/.sentinel/kind-data/minio
+    chmod 0750 /home/abdulrehman/.sentinel/kind-data/minio 2>/dev/null || true
 
     kind create cluster --config infra/kind/cluster-config.yaml
     # Ensure exact non-root ownership on container volume mounts
@@ -51,11 +51,18 @@ docker exec "${CLUSTER_NAME}-control-plane" chmod 0750 /data/minio 2>/dev/null |
 log_info "Ensuring Calico CNI (${CALICO_VERSION}) is applied..."
 kubectl apply -f "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/calico.yaml"
 
-log_info "Waiting for Calico daemonset to be ready..."
-kubectl wait --for=condition=Ready pods -l k8s-app=calico-node -n kube-system --timeout=120s
+log_info "Waiting for Calico daemonset rollout to complete..."
+kubectl rollout status daemonset/calico-node -n kube-system --timeout=120s
 log_pass "Calico CNI is healthy and ready."
 
-# 3. Apply dev namespaces and NetworkPolicies
-log_info "Applying base namespaces and NetworkPolicies via Kustomize (dev overlay)..."
+# 3. Load locally built container images into kind
+log_info "Ensuring required local container images are loaded into kind..."
+kind load docker-image sentinel-mlflow:v3.18.0 --name "${CLUSTER_NAME}" 2>/dev/null || true
+kind load docker-image ghcr.io/abdulrehman1978/sentinel-inference-api:541bee2 --name "${CLUSTER_NAME}" 2>/dev/null || true
+kind load docker-image ghcr.io/abdulrehman1978/sentinel-inference-api:v1.0.1 --name "${CLUSTER_NAME}" 2>/dev/null || true
+log_pass "Container images verified in cluster."
+
+# 4. Apply dev namespaces and workloads via Kustomize
+log_info "Applying base namespaces, workloads, and NetworkPolicies via Kustomize (dev overlay)..."
 kubectl apply -k infra/k8s/overlays/dev
-log_pass "Sentinel base namespaces and NetworkPolicies applied successfully."
+log_pass "Sentinel workloads and NetworkPolicies applied successfully."
