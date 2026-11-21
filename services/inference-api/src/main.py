@@ -53,14 +53,19 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings = app.state.settings
     logger.info("Initializing Sentinel Inference API...")
 
-    # 1. Initialize and load champion model from MLflow (with retry backoff)
+    # 1. Initialize ModelManager and start asynchronous model loading
+    # Running model load in a background task keeps the liveness probe (/healthz)
+    # responsive immediately while the readiness probe (/readyz) tracks model status.
     model_mgr = ModelManager(settings)
-    try:
-        model_mgr.load_champion_model()
-    except Exception as e:
-        logger.error(f"Failed initial model load: {e}. Pod starting in degraded state.")
-
     app.state.model_manager = model_mgr
+
+    async def _async_load_model() -> None:
+        try:
+            await asyncio.to_thread(model_mgr.load_champion_model)
+        except Exception as e:
+            logger.error(f"Failed initial model load: {e}. Pod starting in degraded state.")
+
+    load_task = asyncio.create_task(_async_load_model())
 
     # 2. Start async non-blocking prediction logger
     pred_logger = AsyncPredictionLogger(settings)
@@ -72,6 +77,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     # Shutdown
     logger.info("Draining background workers and shutting down...")
+    if not load_task.done():
+        load_task.cancel()
     await pred_logger.stop()
     logger.info("Shutdown complete.")
 
