@@ -11,9 +11,16 @@ if config.config_file_name is not None:
 
 target_metadata = None
 
-db_url = os.getenv(
-    "DATABASE_URL",
-    "postgresql+psycopg2://sentinel:sentinel_password@localhost:5432/sentinel",
+explicit_url = config.get_main_option("sqlalchemy.url")
+env_url = (
+    os.getenv("DATABASE_URL")
+    or os.getenv("SENTINEL_TEST_DATABASE_URL")
+    or os.getenv("SENTINEL_DATABASE_URL")
+)
+db_url = (
+    env_url
+    or explicit_url
+    or "postgresql+psycopg2://sentinel:sentinel_password@localhost:5432/sentinel"
 )
 if db_url.startswith("postgresql://"):
     db_url = db_url.replace("postgresql://", "postgresql+psycopg2://", 1)

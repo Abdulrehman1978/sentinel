@@ -120,6 +120,7 @@ jobs:
 
       - name: Run Alembic migrations and async queue integration tests
         env:
+          DATABASE_URL: postgresql://sentinel:sentinel_password@localhost:5432/sentinel_test
           SENTINEL_TEST_DATABASE_URL: postgresql://sentinel:sentinel_password@localhost:5432/sentinel_test
         run: uv run pytest tests/integration/test_postgres_integration.py
 
