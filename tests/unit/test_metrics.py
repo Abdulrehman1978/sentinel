@@ -40,3 +40,7 @@ def test_cost_matrix_minimization_logic() -> None:
     metrics_high_fn = evaluate_predictions(y_true, y_probs, cost_fp=1.0, cost_fn=10000.0)
     assert metrics_high_fn["optimal_threshold"] <= 0.6
     assert metrics_high_fn["confusion_matrix"]["false_negatives"] == 0
+
+def test_deliberate_ci_failure_for_demo() -> None:
+    """Deliberately failing test to verify CI regression gate blocks merge."""
+    assert False, "DELIBERATE CI GATE FAILURE: Regression detected by test suite"
