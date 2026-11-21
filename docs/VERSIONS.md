@@ -28,7 +28,7 @@
 | **kind** | `v0.33.0` | 2026-08-26 | https://github.com/kubernetes-sigs/kind/releases/tag/v0.33.0 | Lightweight local multi-node Kubernetes cluster runner inside Docker. |
 | **kubectl** | `v1.36.1` | 2026-10-30 | https://github.com/kubernetes/kubernetes/releases/tag/v1.36.1 | Official Kubernetes CLI client. |
 | **Helm** | `v3.22.1` | 2026-11-13 | https://github.com/helm/helm/releases/tag/v3.22.1 | Kubernetes package manager for ecosystem charts. |
-| **kind node image** | `kindest/node:v1.31.2@sha256:18fbefc20a7113353c7b75b5c869d7145a6abd6269154825872dc59c1329912e` | 2024-11-08 | https://hub.docker.com/r/kindest/node | Official Kind node image running Kubernetes v1.31.2 with pinned sha256 digest. |
+| **kind node image** | `kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5` | 2024-11-08 | https://hub.docker.com/r/kindest/node | Official Kind node image running Kubernetes v1.36.1 with pinned sha256 digest, exactly matching client kubectl v1.36.1 (zero version skew). |
 | **Calico CNI** | `v3.28.2` | 2024-07-25 | https://github.com/projectcalico/calico/releases/tag/v3.28.2 | Container Network Interface providing real Linux iptables NetworkPolicy enforcement (selected over v3.33+ to avoid K8s 1.31 CEL rule cost budget limits). |
 | **Argo CD** | `v3.6.2` | 2026-11-18 | https://github.com/argoproj/argo-cd/releases/tag/v3.6.2 | Declarative GitOps deployment controller. |
 | **Argo Rollouts** | `v1.10.2` | 2026-11-04 | https://github.com/argoproj/argo-rollouts/releases/tag/v1.10.2 | Progressive delivery controller supporting automated canary analysis and rollback. |
