@@ -1,0 +1,30 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-policy
+  namespace: sentinel-data
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # Allow connections strictly from sentinel-serving
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-serving
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: inference-api
+        # Allow connections strictly from sentinel-mlops
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-mlops
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: mlflow
+      ports:
+        - protocol: TCP
+          port: 5432

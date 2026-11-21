@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# scripts/bootstrap_kind.sh
+# Idempotently creates Sentinel kind cluster, provisions Calico CNI, and applies base namespaces/NetworkPolicies.
+
+export PATH="/home/abdulrehman/.local/bin:$PATH"
+
+BLUE='\033[0;34m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m'
+
+log_info() { echo -e "${BLUE}[INFO]${NC} $1"; }
+log_pass() { echo -e "${GREEN}[PASS]${NC} $1"; }
+log_warn() { echo -e "${YELLOW}[WARN]${NC} $1"; }
+
+CLUSTER_NAME="sentinel"
+CALICO_VERSION="v3.28.2"
+
+# 1. Check if cluster already exists
+if kind get clusters 2>/dev/null | grep -q "^${CLUSTER_NAME}$"; then
+    log_info "Kind cluster '${CLUSTER_NAME}' is already running."
+else
+    log_info "Creating kind cluster '${CLUSTER_NAME}' with Calico podSubnet..."
+    mkdir -p /home/abdulrehman/.sentinel/kind-data/postgres /home/abdulrehman/.sentinel/kind-data/minio
+    kind create cluster --config infra/kind/cluster-config.yaml
+    log_pass "Kind cluster '${CLUSTER_NAME}' created."
+fi
+
+# 2. Ensure Calico CNI is applied
+log_info "Ensuring Calico CNI (${CALICO_VERSION}) is applied..."
+kubectl apply -f "https://raw.githubusercontent.com/projectcalico/calico/${CALICO_VERSION}/manifests/calico.yaml"
+
+log_info "Waiting for Calico daemonset to be ready..."
+kubectl wait --for=condition=Ready pods -l k8s-app=calico-node -n kube-system --timeout=120s
+log_pass "Calico CNI is healthy and ready."
+
+# 3. Apply dev namespaces and NetworkPolicies
+log_info "Applying base namespaces and NetworkPolicies via Kustomize (dev overlay)..."
+kubectl apply -k infra/k8s/overlays/dev
+log_pass "Sentinel base namespaces and NetworkPolicies applied successfully."
