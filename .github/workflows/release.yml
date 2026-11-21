@@ -21,6 +21,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Set lowercase repository owner for Docker tag
+        run: echo "IMAGE_NAME=ghcr.io/$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')/sentinel-inference-api" >> $GITHUB_ENV
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -38,16 +41,16 @@ jobs:
           file: services/inference-api/Dockerfile
           load: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/sentinel-inference-api:${{ github.ref_name }}
-            ghcr.io/${{ github.repository_owner }}/sentinel-inference-api:${{ github.sha }}
+            ${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
       - name: Generate SPDX SBOM with Syft (pinned v1.57.2)
         run: |
           curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sudo sh -s -- -b /usr/local/bin v1.57.2
           syft version
-          syft ghcr.io/${{ github.repository_owner }}/sentinel-inference-api:${{ github.ref_name }} -o spdx-json=sentinel-inference-api-${{ github.ref_name }}-sbom.spdx.json
+          syft ${{ env.IMAGE_NAME }}:${{ github.ref_name }} -o spdx-json=sentinel-inference-api-${{ github.ref_name }}-sbom.spdx.json
 
       - name: Push release images to GHCR
         run: |
-          docker push ghcr.io/${{ github.repository_owner }}/sentinel-inference-api:${{ github.ref_name }}
-          docker push ghcr.io/${{ github.repository_owner }}/sentinel-inference-api:${{ github.sha }}
+          docker push ${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+          docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
