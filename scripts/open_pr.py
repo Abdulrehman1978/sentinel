@@ -70,7 +70,18 @@ def main() -> None:
         existing = json.load(resp)
         if existing:
             pr = existing[0]
-            print(f"PR already open: #{pr['number']} - {pr['html_url']}")
+            pr_num = pr["number"]
+            print(f"PR already open: #{pr_num} - {pr['html_url']}")
+            # Update title and body
+            patch_url = f"https://api.github.com/repos/{REPO}/pulls/{pr_num}"
+            payload = {"title": PR_TITLE, "body": PR_BODY}
+            data = json.dumps(payload).encode("utf-8")
+            patch_req = urllib.request.Request(
+                patch_url, data=data, headers=HEADERS, method="PATCH"
+            )
+            with urllib.request.urlopen(patch_req) as patch_resp:
+                patched = json.load(patch_resp)
+                print(f"Updated PR #{pr_num}: {patched['title']}")
             return
 
     create_url = f"https://api.github.com/repos/{REPO}/pulls"
