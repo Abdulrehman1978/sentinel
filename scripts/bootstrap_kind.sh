@@ -73,3 +73,9 @@ fi
 log_info "Applying base namespaces, workloads, and NetworkPolicies via Kustomize (dev overlay)..."
 kubectl apply -k infra/k8s/overlays/dev
 log_pass "Sentinel workloads and NetworkPolicies applied successfully."
+
+# 6. Verify GitOps application if Argo CD is installed
+if kubectl get application sentinel-platform -n argocd >/dev/null 2>&1; then
+    log_info "Running GitOps verification..."
+    ./scripts/verify_gitops.sh
+fi

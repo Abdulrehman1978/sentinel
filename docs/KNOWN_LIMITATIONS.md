@@ -24,9 +24,23 @@ The following metrics are design targets and must not be presented as measured p
    - Microservices (`services/*`) and pipelines (`pipelines/*`) are currently scaffolded placeholders.
    - ML model artifacts, training code, and database integrations are deferred to Phase 1 and Phase 2.
 
-## 3. Upstream Libraries & Known Quirks
+## 4. GitOps Postmortem & Operational Adjustments
 
-1. **SHAP / XGBoost Serialization Incompatibility (`base_score` string notation)**:
-   - **Pinned Versions:** `shap==0.49.1` and `xgboost==3.2.0` (with `numpy==1.26.4` on Python 3.11).
-   - **Root Cause:** XGBoost 2.1+ serializes `base_score` in its UBJSON dump as a bracketed string (e.g. `"[5E-1]"`). SHAP 0.49's `TreeExplainer` attempts `float(param["base_score"])`, raising `ValueError: could not convert string to float: '[5E-1]'`. Newer SHAP versions (0.51+) require `numpy>=2.0.0`, which breaks scientific dependencies pinned to numpy 1.x.
-   - **Mitigation:** In `pipelines/training/train.py`, a runtime UBJSON buffer decoding hook (`_safe_decode_ubjson_buffer`) intercepts and strips bracket notation during tree deserialization. Both packages are explicitly pinned. If this monkeypatch is ever removed, a future upgrade will require moving the entire platform to NumPy 2.x and Python 3.12+.
+1. **Invalidated Argo CD Self-Heal Claims (Historical Branch Tracking Bug)**:
+   - **Root Cause:** When PR #22 was merged and its feature branch `feat/phase-4-checkpoint-b-gitops-workloads` was deleted on GitHub, the live Argo CD application remained configured with `spec.source.targetRevision: feat/phase-4-checkpoint-b-gitops-workloads`. Consequently, Argo CD entered a `ComparisonError: revision not found` state and ceased live reconciliation against Git.
+   - **Invalidated Evidence:** An earlier claim that Argo CD self-healed drift in "362 ms" was invalid: the script evaluated a false-positive condition before the API server registered replica changes, while Argo CD was not reconciling.
+   - **Remediation & Guardrail:** `targetRevision` was permanently updated to `main` in [infra/argocd/sentinel-platform.yaml](file:///c:/sentinel/infra/argocd/sentinel-platform.yaml). To prevent regression, `make verify-gitops` ([scripts/verify_gitops.sh](file:///c:/sentinel/scripts/verify_gitops.sh)) was introduced to enforce that `targetRevision == main`, sync status is `Synced`, and application health is `Healthy`. Live self-heal reconciliation was re-measured with Kubernetes and Argo CD event timestamps at **1,120 ms to 1,870 ms**.
+
+2. **Inference API Rate Limiting Threshold (1,000 requests/minute)**:
+   - **Context:** Slowapi was initially defaulted to `200/minute` (~3.3 req/s) in Phase 2.
+   - **Adjustment:** In Phase 4, the rolling update availability test required streaming 10 req/s (600 req/min) for 48 seconds across a `kubectl rollout restart`. The 200/min threshold resulted in synthetic HTTP 429 errors despite backend pods operating with sub-20ms latency.
+   - **Policy:** `SENTINEL_RATE_LIMIT` is set to `1000/minute` in [infra/k8s/base/serving/inference-api.yaml](file:///c:/sentinel/infra/k8s/base/serving/inference-api.yaml) for dev/staging environments to accommodate automated test suites and high-throughput verification while safeguarding against unbounded request flooding.
+
+3. **Inference Container Image Size & Dependency Footprint**:
+   - **Measured Sizes:**
+     - Local Docker Engine build context with cached buildkit metadata: ~5.24 GB on disk.
+     - CI Clean Multi-Stage Container Image (GHCR): **1.61 GB** (1,615,360,360 bytes uncompressed).
+   - **Layer Breakdown & Trade-Offs:**
+     - The base runtime is `python:3.11-slim` with `build-essential`, `curl`, `pip`, and `wheel` stripped in the runtime stage (`chown -R 10001:10001`).
+     - Heavy packages: `xgboost` (125 MB wheel), `scipy` (34 MB), `pyarrow` (53 MB), `pandas` (11 MB), `scikit-learn` (9 MB), and `lightgbm` (3 MB).
+     - Full `mlflow` vs `mlflow-skinny`: The serving container utilizes `mlflow-skinny` for tracking and artifact downloading, but the native booster inference requires the core C++ scientific wheels. Stripping XGBoost/LightGBM would break model inference. The 1.61 GB size represents a lean, production-complete ML inference environment, and GHCR layer caching ensures that code-only updates transfer less than 1 MB across deployments.

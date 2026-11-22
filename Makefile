@@ -1,4 +1,4 @@
-.PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train cluster-up cluster-down test-netpol k8s-dev
+.PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train cluster-up cluster-down test-netpol k8s-dev verify-gitops
 
 SHELL := /usr/bin/env bash
 
@@ -21,6 +21,7 @@ help:
 	@echo "  make cluster-down   Tear down local kind cluster"
 	@echo "  make test-netpol    Run Calico NetworkPolicy & PSA verification suite"
 	@echo "  make k8s-dev        Apply dev Kustomize overlay (namespaces, policies)"
+	@echo "  make verify-gitops  Verify Argo CD application sync, health, and targetRevision"
 	@echo "  make up             Start local kind cluster and base infrastructure"
 	@echo "  make down           Tear down local kind cluster"
 	@echo ""
@@ -75,6 +76,9 @@ cluster-down:
 
 test-netpol:
 	@./scripts/test_network_policies.sh
+
+verify-gitops:
+	@./scripts/verify_gitops.sh
 
 k8s-dev:
 	@kubectl apply -k infra/k8s/overlays/dev
