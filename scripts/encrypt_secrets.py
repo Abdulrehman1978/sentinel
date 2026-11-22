@@ -61,7 +61,7 @@ stringData:
 ]
 
 
-def main():
+def main() -> None:
     password = os.getenv("SENTINEL_DB_PASSWORD")
     if not password:
         if len(sys.argv) > 1:

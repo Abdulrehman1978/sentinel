@@ -33,7 +33,7 @@ PAYLOAD = json.dumps(
 HEADERS = {"Content-Type": "application/json"}
 
 
-def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess:
+def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     """Runs a command via native shell or WSL depending on environment."""
     if sys.platform == "win32":
         return subprocess.run(["wsl", "-e"] + cmd, capture_output=True, text=True, check=True)
@@ -55,7 +55,7 @@ def send_request() -> tuple[bool, float, int]:
         return (False, elapsed_ms, 0)
 
 
-def main():
+def main() -> None:
     print("=" * 70)
     print("Sentinel Zero-Downtime Rollout Smoke Test (10 req/s)")
     print("NOTE: Strictly a functional availability smoke test, not a k6 load benchmark.")
@@ -74,7 +74,7 @@ def main():
 
     import threading
 
-    def traffic_worker():
+    def traffic_worker() -> None:
         # Rate-limited loop targeting exactly 10 requests per second (1 request every 100ms)
         interval = 0.100  # 100 ms
         while not stop_flag:
@@ -126,7 +126,7 @@ def main():
     total = len(results)
     successes = sum(1 for ok, _, _ in results if ok)
     failures = total - successes
-    failure_codes = {}
+    failure_codes: dict[int, int] = {}
     for ok, _ms, code in results:
         if not ok:
             failure_codes[code] = failure_codes.get(code, 0) + 1
