@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
+import os
+
 from mlflow.tracking import MlflowClient
 
-client = MlflowClient(tracking_uri="http://mlflow.sentinel-mlops.svc.cluster.local:5000")
+tracking_uri = os.environ.get("MLFLOW_TRACKING_URI", "http://127.0.0.1:5000")
+client = MlflowClient(tracking_uri=tracking_uri)
 model_name = "sentinel-fraud-model"
 versions = client.search_model_versions(f"name='{model_name}'")
 print(f"=== Model Versions for {model_name} ===")
