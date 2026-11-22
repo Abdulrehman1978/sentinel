@@ -33,6 +33,8 @@
 | **Argo CD** | `v3.6.2` | 2026-11-18 | https://github.com/argoproj/argo-cd/releases/tag/v3.6.2 | Declarative GitOps deployment controller. |
 | **SOPS** | `v3.13.3` | 2026-07-23 | https://github.com/getsops/sops/releases/tag/v3.13.3 | Mozilla SOPS for seamless GitOps secret encryption. |
 | **age** | `v1.3.2` | 2026-08-29 | https://github.com/FiloSottile/age/releases/tag/v1.3.2 | Fast modern encryption tool using small asymmetric keys. |
+| **PostgreSQL** | `16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857` | 2026-11-18 | https://hub.docker.com/_/postgres | Relational prediction log and MLflow backend store running rootless as UID 70 under restricted PSA. |
+| **MinIO (Chainguard)** | `RELEASE.2026-11-16T00-11-40Z@sha256:e9cf6b99c226e9539ed0f14b6f00e37b07da153c7ba1f4f8709c807574b471ec` | 2026-11-16 | https://images.chainguard.dev/directory/image/minio/overview | Zero-CVE minimal S3 artifact store running rootless as UID 65532 under restricted PSA. |
 
 ## 4. Observability & Monitoring
 

@@ -231,4 +231,45 @@ jobs:
           docker rm smoke-test
 
       - name: Push immutable image to GHCR
-        run: docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
+        run: |
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.IMAGE_NAME }}:${SHORT_SHA}
+          docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          docker push ${{ env.IMAGE_NAME }}:${SHORT_SHA}
+
+  gitops-tag-bump:
+    name: GitOps Dev Overlay Tag Bump
+    needs: [build-and-push]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up git config
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Update dev overlay image tag to git SHA
+        run: |
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          echo "Updating dev overlay image tag to ${SHORT_SHA}..."
+          sed -i "s/newTag:.*/newTag: ${SHORT_SHA}/" infra/k8s/overlays/dev/kustomization.yaml
+          git diff infra/k8s/overlays/dev/kustomization.yaml
+
+      - name: Commit and push tag bump
+        run: |
+          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+          git add infra/k8s/overlays/dev/kustomization.yaml
+          if git diff --staged --quiet; then
+            echo "No tag bump needed (tag already matches current commit)."
+          else
+            git commit -m "chore(gitops): bump inference-api dev tag to ${SHORT_SHA} [skip ci]"
+            git push origin main
+          fi

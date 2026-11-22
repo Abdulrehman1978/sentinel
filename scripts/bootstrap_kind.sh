@@ -58,8 +58,6 @@ log_pass "Calico CNI is healthy and ready."
 # 3. Load locally built container images into kind
 log_info "Ensuring required local container images are loaded into kind..."
 kind load docker-image sentinel-mlflow:v3.18.0 --name "${CLUSTER_NAME}" 2>/dev/null || true
-kind load docker-image ghcr.io/abdulrehman1978/sentinel-inference-api:541bee2 --name "${CLUSTER_NAME}" 2>/dev/null || true
-kind load docker-image ghcr.io/abdulrehman1978/sentinel-inference-api:v1.0.1 --name "${CLUSTER_NAME}" 2>/dev/null || true
 log_pass "Container images verified in cluster."
 
 # 4. Apply dev namespaces and workloads via Kustomize

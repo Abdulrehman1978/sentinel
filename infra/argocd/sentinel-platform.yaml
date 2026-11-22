@@ -9,7 +9,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/Abdulrehman1978/sentinel.git
-    targetRevision: feat/phase-4-checkpoint-b-gitops-workloads
+    targetRevision: main
     path: infra/k8s/overlays/dev
   destination:
     server: https://kubernetes.default.svc
