@@ -60,7 +60,16 @@ log_info "Ensuring required local container images are loaded into kind..."
 kind load docker-image sentinel-mlflow:v3.18.0 --name "${CLUSTER_NAME}" 2>/dev/null || true
 log_pass "Container images verified in cluster."
 
-# 4. Apply dev namespaces and workloads via Kustomize
+# 4. Decrypt and apply SOPS secrets to all namespaces
+if [ -f "$HOME/.sentinel/age.key" ]; then
+    log_info "Decrypting and applying SOPS secrets across namespaces..."
+    ./scripts/apply_secrets.sh
+    log_pass "SOPS secrets applied."
+else
+    log_warn "Age key not found at $HOME/.sentinel/age.key. Skipping secret application."
+fi
+
+# 5. Apply dev namespaces and workloads via Kustomize
 log_info "Applying base namespaces, workloads, and NetworkPolicies via Kustomize (dev overlay)..."
 kubectl apply -k infra/k8s/overlays/dev
 log_pass "Sentinel workloads and NetworkPolicies applied successfully."

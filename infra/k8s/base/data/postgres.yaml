@@ -55,11 +55,20 @@ spec:
                 - ALL
           env:
             - name: POSTGRES_USER
-              value: "sentinel"
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: POSTGRES_USER
             - name: POSTGRES_PASSWORD
-              value: "sentinel_password"
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: POSTGRES_PASSWORD
             - name: POSTGRES_DB
-              value: "sentinel"
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: POSTGRES_DB
             - name: PGDATA
               value: "/var/lib/postgresql/data/pgdata"
           ports:

@@ -212,6 +212,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             decision_threshold=model_mgr.decision_threshold,
             holdout_hash=model_mgr.holdout_hash,
             git_sha=model_mgr.git_sha,
+            git_dirty=model_mgr.git_dirty,
             features=list(FEATURE_NAMES),
             status=model_mgr.status,
             loaded_at=model_mgr.loaded_at,

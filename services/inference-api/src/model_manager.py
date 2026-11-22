@@ -48,6 +48,7 @@ class ModelManager:
         self.decision_threshold: float = 0.5
         self.holdout_hash: str = "unknown"
         self.git_sha: str = "unknown"
+        self.git_dirty: bool = False
         self.status: str = "unloaded"
         self.loaded_at: str = ""
 
@@ -140,6 +141,7 @@ class ModelManager:
                 threshold = float(raw_thresh) if raw_thresh is not None else 0.5
                 holdout_hash = tags.get("holdout_hash", "unknown")
                 git_sha = tags.get("git_sha", "unknown")
+                git_dirty = tags.get("git_dirty", "false").lower() == "true"
 
                 # 3. Load model artifact
                 model_uri = f"models:/{model_name}@{model_alias}"
@@ -156,6 +158,7 @@ class ModelManager:
                 self.decision_threshold = threshold
                 self.holdout_hash = holdout_hash
                 self.git_sha = git_sha
+                self.git_dirty = git_dirty
                 self.status = "ready"
                 self.loaded_at = datetime.now(UTC).isoformat()
 
@@ -219,6 +222,7 @@ class ModelManager:
             threshold = float(raw_thresh) if raw_thresh is not None else 0.5
             holdout_hash = tags.get("holdout_hash", "unknown")
             git_sha = tags.get("git_sha", "unknown")
+            git_dirty = tags.get("git_dirty", "false").lower() == "true"
 
             model_uri = f"models:/{self.model_name}@{self.model_alias}"
             candidate_model = self._load_model_artifact(model_uri)
@@ -232,6 +236,7 @@ class ModelManager:
             self.decision_threshold = threshold
             self.holdout_hash = holdout_hash
             self.git_sha = git_sha
+            self.git_dirty = git_dirty
             self.loaded_at = datetime.now(UTC).isoformat()
             self.status = "ready"
 

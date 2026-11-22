@@ -50,7 +50,7 @@ spec:
             - mlflow
             - server
             - --backend-store-uri
-            - postgresql+psycopg2://sentinel:sentinel_password@postgres.sentinel-data.svc.cluster.local:5432/mlflow
+            - $(BACKEND_STORE_URI)
             - --default-artifact-root
             - s3://sentinel-mlflow/
             - --host
@@ -68,6 +68,11 @@ spec:
               drop:
                 - ALL
           env:
+            - name: BACKEND_STORE_URI
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: BACKEND_STORE_URI
             - name: AWS_ACCESS_KEY_ID
               value: "minioadmin"
             - name: AWS_SECRET_ACCESS_KEY
