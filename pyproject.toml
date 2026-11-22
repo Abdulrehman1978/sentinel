@@ -71,21 +71,22 @@ mypy_path = ".:services/inference-api"
 
 [[tool.mypy.overrides]]
 module = [
-    "boto3.*",
     "boto3",
     "botocore.*",
-    "botocore",
     "pandas.*",
-    "pandas",
     "sklearn.*",
     "shap.*",
     "mlflow.*",
     "lightgbm.*",
     "xgboost.*",
+    "great_expectations.*",
     "slowapi.*",
-    "asyncpg.*",
+    "asyncpg",
     "prometheus_client.*",
     "alembic.*",
+    "airflow.*",
+    "kubernetes.*",
+    "s3fs",
 ]
 ignore_missing_imports = true
 
@@ -109,3 +110,8 @@ testpaths = ["tests", "services/inference-api/tests"]
 python_files = ["test_*.py"]
 asyncio_default_fixture_loop_scope = "function"
 pythonpath = [".", "services/inference-api"]
+
+[dependency-groups]
+dev = [
+    "types-pyyaml>=6.0.12.20261122",
+]

@@ -23,8 +23,10 @@ spec:
             matchLabels:
               name: sentinel-mlops
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: mlflow
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["mlflow", "airflow", "sentinel-training"]
       ports:
         - protocol: TCP
           port: 5432
@@ -54,8 +56,10 @@ spec:
             matchLabels:
               name: sentinel-mlops
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: mlflow
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["mlflow", "airflow", "sentinel-training"]
       ports:
         - protocol: TCP
           port: 9000

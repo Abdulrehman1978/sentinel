@@ -17,5 +17,6 @@ echo "Applying SOPS secrets to cluster using key $SOPS_AGE_KEY_FILE..."
 sops --decrypt infra/k8s/base/data/database-credentials.enc.yaml | kubectl apply -f -
 sops --decrypt infra/k8s/base/serving/database-credentials.enc.yaml | kubectl apply -f -
 sops --decrypt infra/k8s/base/mlops/database-credentials.enc.yaml | kubectl apply -f -
+sops --decrypt infra/k8s/base/mlops/airflow-credentials.enc.yaml | kubectl apply -f -
 
 echo "All namespace database secrets applied successfully."
