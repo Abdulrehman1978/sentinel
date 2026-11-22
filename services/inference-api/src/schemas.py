@@ -73,6 +73,7 @@ class ModelMetadataResponse(BaseModel):
     decision_threshold: float
     holdout_hash: str
     git_sha: str
+    git_dirty: bool = False
     features: list[str]
     status: str
     loaded_at: str

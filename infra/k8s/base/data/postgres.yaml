@@ -45,7 +45,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: postgres
-          image: postgres:16-alpine
+          image: postgres:16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -55,11 +55,20 @@ spec:
                 - ALL
           env:
             - name: POSTGRES_USER
-              value: "sentinel"
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: POSTGRES_USER
             - name: POSTGRES_PASSWORD
-              value: "sentinel_password"
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: POSTGRES_PASSWORD
             - name: POSTGRES_DB
-              value: "sentinel"
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: POSTGRES_DB
             - name: PGDATA
               value: "/var/lib/postgresql/data/pgdata"
           ports:

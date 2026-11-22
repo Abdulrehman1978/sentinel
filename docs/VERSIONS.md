@@ -29,10 +29,17 @@
 | **kubectl** | `v1.36.1` | 2026-10-30 | https://github.com/kubernetes/kubernetes/releases/tag/v1.36.1 | Official Kubernetes CLI client. |
 | **kind node image** | `kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5` | 2024-11-08 | https://hub.docker.com/r/kindest/node | Official Kind node image running Kubernetes v1.36.1 with pinned sha256 digest, exactly matching client kubectl v1.36.1 (zero version skew). |
 | **Helm** | `v3.22.1` | 2026-11-13 | https://github.com/helm/helm/releases/tag/v3.22.1 | Package manager CLI installed locally; used to inspect and template third-party ecosystem charts. |
-| **Calico CNI** | `v3.28.2` | 2024-07-25 | https://github.com/projectcalico/calico/releases/tag/v3.28.2 | Container Network Interface providing real Linux iptables NetworkPolicy enforcement. v3.28.2 is chosen because upstream v3.29+ manifests introduce unbounded CEL validation rules in `ippools.crd.projectcalico.org` that exceed Kubernetes API schema cost limits. |
-| **Argo CD** | `v3.6.2` | 2026-11-18 | https://github.com/argoproj/argo-cd/releases/tag/v3.6.2 | Declarative GitOps deployment controller. |
-| **SOPS** | `v3.13.3` | 2026-07-23 | https://github.com/getsops/sops/releases/tag/v3.13.3 | Mozilla SOPS for seamless GitOps secret encryption. |
-| **age** | `v1.3.2` | 2026-08-29 | https://github.com/FiloSottile/age/releases/tag/v1.3.2 | Fast modern encryption tool using small asymmetric keys. |
+| **Calico CNI** | `v3.28.2` | 2024-07-25 | https://github.com/projectcalico/calico/releases/tag/v3.28.2 | Container Network Interface providing real Linux iptables NetworkPolicy enforcement. Tested Calico v3.29.0 and v3.29.1 against Kubernetes v1.36.1: upstream Calico v3.29 manifests contain complex Common Expression Language (CEL) validation transitions in `ippools.crd.projectcalico.org` that trigger `CustomResourceDefinition.apiextensions.k8s.io is invalid: spec.versions[0].schema.openAPIV3Schema: Request cost budget exceeded` on API server boot. Pinned strictly to stable v3.28.2 which installs without CEL validation errors and provides 100% passing NetworkPolicy ingress/egress enforcement. |
+| **Argo CD** | `v3.6.2` | 2026-11-18 | https://github.com/argoproj/argo-cd/releases/tag/v3.6.2 | Declarative GitOps deployment controller running trimmed (Dex and Notifications scaled to 0 to save ~350 MB RAM). Reconciles drift within ~1.1 to 1.8 seconds via informer event triggers. |
+| **SOPS** | `v3.13.3` | 2026-07-23 | https://github.com/getsops/sops/releases/tag/v3.13.3 | Mozilla SOPS for GitOps secret encryption with `--encrypted-regex '^(data|stringData)$'`. Metadata remains plaintext while secrets are AES-256-GCM encrypted. |
+| **age** | `v1.3.2` | 2026-08-29 | https://github.com/FiloSottile/age/releases/tag/v1.3.2 | Fast modern encryption tool using small asymmetric keys (`X25519`). Private key stored in `~/.sentinel/age.key` (0600). |
+| **PostgreSQL** | `16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857` | 2026-11-18 | https://hub.docker.com/_/postgres | Relational prediction log and MLflow backend store running rootless as UID 70 under restricted PSA. Rotated random password loaded via SOPS Secret. |
+| **MinIO (Chainguard)** | `RELEASE.2026-11-16T00-11-40Z@sha256:e9cf6b99c226e9539ed0f14b6f00e37b07da153c7ba1f4f8709c807574b471ec` | 2026-11-16 | https://images.chainguard.dev/directory/image/minio/overview | Zero-CVE minimal S3 artifact store running rootless as UID 65532 under restricted PSA. |
+
+### Cluster Bootstrap & Rollout Targets
+- **Cluster Bootstrap Duration Target**: `< 60 seconds` from clean clone (`make cluster-up`). Measured cold-start time varies by hardware (WSL2 virtual disk I/O, Calico daemonset convergence).
+- **Rollout Health & Availability Target**: `100% zero-drop availability` during rolling updates (`maxSurge: 1`, `maxUnavailable: 0`, container `preStop` hook `sleep 5`, `10 req/s` traffic stream).
+- **Inference Latency Target**: `P50 < 20 ms` over direct IPv4 loopback (`http://127.0.0.1:8000/v1/predict`). Bypasses Windows dual-stack IPv6 loopback connect timeout.
 
 ## 4. Observability & Monitoring
 

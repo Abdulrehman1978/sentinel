@@ -75,24 +75,46 @@ spec:
               value: "sentinel-fraud-model"
             - name: SENTINEL_MODEL_ALIAS
               value: "champion"
+            - name: SENTINEL_RATE_LIMIT
+              value: "1000/minute"
             - name: SENTINEL_DATABASE_URL
-              value: "postgresql://sentinel:sentinel_password@postgres.sentinel-data.svc.cluster.local:5432/sentinel"
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: SENTINEL_DATABASE_URL
             - name: SENTINEL_ASYNC_DATABASE_URL
-              value: "postgresql://sentinel:sentinel_password@postgres.sentinel-data.svc.cluster.local:5432/sentinel"
+              valueFrom:
+                secretKeyRef:
+                  name: database-credentials
+                  key: SENTINEL_ASYNC_DATABASE_URL
             - name: AWS_ACCESS_KEY_ID
               value: "minioadmin"
             - name: AWS_SECRET_ACCESS_KEY
               value: "minioadmin_password"
             - name: MLFLOW_S3_ENDPOINT_URL
               value: "http://minio.sentinel-data.svc.cluster.local:9000"
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - /bin/sh
+                  - -c
+                  - sleep 5
           ports:
             - containerPort: 8000
               name: http
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 2
+            failureThreshold: 30
           livenessProbe:
             httpGet:
               path: /healthz
               port: 8000
-            initialDelaySeconds: 15
+            initialDelaySeconds: 10
             periodSeconds: 10
             timeoutSeconds: 3
           readinessProbe:

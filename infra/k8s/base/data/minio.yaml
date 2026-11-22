@@ -48,7 +48,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: minio
-          image: cgr.dev/chainguard/minio:latest
+          image: cgr.dev/chainguard/minio@sha256:e9cf6b99c226e9539ed0f14b6f00e37b07da153c7ba1f4f8709c807574b471ec
           imagePullPolicy: IfNotPresent
           command:
             - minio

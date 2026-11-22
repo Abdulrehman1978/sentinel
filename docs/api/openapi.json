@@ -274,6 +274,11 @@
             "type": "string",
             "title": "Git Sha"
           },
+          "git_dirty": {
+            "type": "boolean",
+            "title": "Git Dirty",
+            "default": false
+          },
           "features": {
             "items": {
               "type": "string"
