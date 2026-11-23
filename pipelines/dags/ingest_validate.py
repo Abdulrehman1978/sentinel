@@ -4,11 +4,15 @@ Airflow DAG orchestrating data ingestion and contract validation via Great Expec
 Enforces fail-closed data quality gates before datasets are permitted into training.
 """
 
+import os
 from datetime import datetime
 
 from airflow import DAG
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
 from kubernetes.client import models as k8s
+
+DEFAULT_TRAINING_IMAGE = "ghcr.io/abdulrehman1978/sentinel-training:b5a9897"
+TRAINING_IMAGE = os.environ.get("SENTINEL_TRAINING_IMAGE", DEFAULT_TRAINING_IMAGE)
 
 default_args = {
     "owner": "sentinel",
@@ -44,7 +48,7 @@ with DAG(
         task_id="validate_data_contract",
         name="validate-data-contract-pod",
         namespace="sentinel-mlops",
-        image="sentinel-training:latest",
+        image=TRAINING_IMAGE,
         image_pull_policy="IfNotPresent",
         in_cluster=True,
         startup_timeout_seconds=300,

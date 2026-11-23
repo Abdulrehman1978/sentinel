@@ -1,8 +1,23 @@
 """Tests for imbalanced fraud metrics and cost-based threshold selection."""
 
 import numpy as np
+from sklearn.metrics import average_precision_score
 
-from pipelines.training.metrics import evaluate_predictions
+from pipelines.training.metrics import calc_pr_auc, evaluate_predictions
+
+
+def test_calc_pr_auc_exactness() -> None:
+    """Verify calc_pr_auc matches sklearn average_precision_score and handles zero positives."""
+    y_true = np.array([0, 0, 1, 0, 1, 1, 0, 1])
+    y_probs = np.array([0.1, 0.2, 0.8, 0.3, 0.7, 0.9, 0.05, 0.6])
+
+    expected = float(average_precision_score(y_true, y_probs))
+    actual = calc_pr_auc(y_true, y_probs)
+    assert abs(actual - expected) < 1e-9
+
+    # All negative edge case must return 0.0 without crashing
+    y_zero = np.zeros(10, dtype=int)
+    assert calc_pr_auc(y_zero, y_probs[:10] if len(y_probs) >= 10 else np.zeros(10)) == 0.0
 
 
 def test_metrics_calculation_and_cost_optimization() -> None:

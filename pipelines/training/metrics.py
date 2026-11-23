@@ -5,6 +5,7 @@ Operating thresholds must be tuned strictly on the validation partition, then ap
 once to the unseen holdout partition to prevent threshold leakage.
 """
 
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -21,6 +22,29 @@ from sklearn.metrics import (
 # Documented business cost parameters (assumed heuristic weights, not empirically measured costs)
 COST_FALSE_POSITIVE = 15.0  # Customer friction, support inquiry, customer churn risk
 COST_FALSE_NEGATIVE = 250.0  # Unrecovered fraud loss, chargeback fees
+
+
+def calc_pr_auc(
+    y_true: NDArray[Any] | Sequence[Any],
+    y_pred_probs: NDArray[Any] | Sequence[Any],
+) -> float:
+    """Calculate the Area Under the Precision-Recall Curve (PR-AUC) using average precision.
+
+    Uses sklearn.metrics.average_precision_score (step-wise rectangular integration),
+    avoiding the trapezoidal rule (auc over precision_recall_curve) which artificially
+    inflates PR-AUC values on non-monotonic PR curves.
+
+    Args:
+        y_true: Ground truth binary labels (0 or 1).
+        y_pred_probs: Predicted probability of fraud.
+
+    Returns:
+        float: PR-AUC score calculated via average precision.
+    """
+    y_arr = np.asarray(y_true)
+    if np.sum(y_arr) == 0:
+        return 0.0
+    return float(average_precision_score(y_arr, np.asarray(y_pred_probs)))
 
 
 def evaluate_predictions(
@@ -45,7 +69,7 @@ def evaluate_predictions(
     Returns:
         Dict with PR-AUC, ROC-AUC, threshold, cost metrics, and confusion matrix.
     """
-    pr_auc = float(average_precision_score(y_true, y_pred_probs))
+    pr_auc = calc_pr_auc(y_true, y_pred_probs)
 
     # Handle single-class edge cases gracefully in small fixtures
     if len(np.unique(y_true)) > 1:

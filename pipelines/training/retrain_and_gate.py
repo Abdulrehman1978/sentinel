@@ -22,13 +22,13 @@ import mlflow
 import numpy as np
 import pandas as pd
 from mlflow.tracking import MlflowClient
-from sklearn.metrics import auc, precision_recall_curve
 
 from pipelines.evaluation.gates import (
     evaluate_all_gates,
     tune_threshold_at_fpr,
 )
 from pipelines.features.engineering import compute_features_df
+from pipelines.training.metrics import calc_pr_auc
 from pipelines.training.split import TemporalSplit, compute_dataframe_hash
 from pipelines.training.train import predict_probs, train_model
 
@@ -67,14 +67,6 @@ def _load_model_artifact(model_uri: str) -> Any:
             last_err = e
             continue
     raise RuntimeError(f"Failed to load model artifact from {model_uri}: {last_err}")
-
-
-def calc_pr_auc(y: np.ndarray[Any, Any], p: np.ndarray[Any, Any]) -> float:
-    """Calculate PR-AUC metric."""
-    if np.sum(y) == 0:
-        return 0.0
-    precision, recall, _ = precision_recall_curve(y, p)
-    return float(auc(recall, precision))
 
 
 def run_pipeline(
