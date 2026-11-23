@@ -40,3 +40,31 @@ The remaining findings below currently have **no fixed upstream package** releas
 1. **Least Privilege Execution:** The process runs strictly as unprivileged user `sentinel` (UID 10001, GID 10001).
 2. **Capability Dropping:** In Kubernetes, all capabilities (`ALL`) will be dropped in securityContext; `allowPrivilegeEscalation: false` and `readOnlyRootFilesystem: true` (with tmpfs on /tmp) are enforced.
 3. **No Ingress to OS Binaries:** The only entrypoint is the FastAPI ASGI process on port 8000. All incoming payloads are strictly validated through Pydantic models before processing.
+
+---
+
+## 3. Upstream Infrastructure Layer: Apache Airflow (`apache/airflow:2.10.5-python3.11`)
+
+> **Review Date:** 2026-11-23  
+> **Expiry / Next Review Date:** 2027-02-21 (90 days)  
+> **Tool & Scanner Version:** Trivy `v0.76.2` (`aquasec/trivy:0.76.2`)  
+> **Target Image:** `apache/airflow:2.10.5-python3.11` (Official upstream multi-architecture image)  
+> **Upstream Maintenance Status:** Airflow 2.10.5 is the latest release in the 2.10.x LTS line (confirmed 2026-11-23, no 2.10.6 exists).  
+> **Status:** Audited with Compensating Controls & Defense-in-Depth Isolation.
+
+### Upstream Vulnerability Breakdown
+The official vendor image packages a complete Debian 12 (Bookworm) OS, build tools, database drivers, and a standalone Docker CLI binary:
+- **Debian 12.9 OS Layer**: 409 vulnerabilities (386 HIGH, 23 CRITICAL)
+- **Bundled Python Packages Layer**: 118 vulnerabilities (106 HIGH, 12 CRITICAL)
+- **Packaged Docker CLI Go Binary**: 26 vulnerabilities (25 HIGH, 1 CRITICAL)
+- **Grand Total**: 553 vulnerabilities (517 HIGH, 36 CRITICAL)
+
+### Compensating Controls & Defense-in-Depth Isolation
+1. **Calico NetworkPolicy Egress/Ingress Isolation**:
+   Airflow is restricted via `mlops-network-policy.yaml` to communicate solely with its dedicated database (`sentinel_airflow` on port 5432), MinIO (port 9000), MLflow (port 5000), and the Kubernetes API server (port 443/6443). Airflow has **zero egress** to the public internet and **zero network connectivity** to serving pods (`sentinel-serving`).
+2. **KubernetesPodOperator (KPO) Workload Isolation**:
+   No user code, model training, or feature transformation runs inside Airflow's Python runtime. All pipeline workloads are dispatched as ephemeral `sentinel-training` pods executing under restricted Pod Security Standards (`non-root`, `readOnlyRootFilesystem: true`, `drop: [ALL]`).
+3. **No External Ingress**:
+   Airflow webserver and scheduler are internal cluster services with no NodePort or LoadBalancer. Access is strictly gated via administrative `kubectl port-forward` to loopback `127.0.0.1:8081` requiring rotated credentials loaded via SOPS Secret.
+4. **Lifecycle & Review Policy**:
+   The upstream image will be reviewed quarterly or upon any official upstream patch release in the 2.10.x line.
