@@ -1,0 +1,81 @@
+{
+  "metadata": {
+    "timestamp": "2026-11-22T12:52:08.037630+00:00",
+    "mode": "passing",
+    "candidate_run_id": "f49ed0fe8cd64d6ab43fca5883305f18",
+    "champion_version": "1",
+    "git_sha": "git_unknown_sha",
+    "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f"
+  },
+  "gates_evaluation": {
+    "all_passed": true,
+    "challenger_promoted": true,
+    "champion_preserved": true,
+    "gates": [
+      {
+        "gate_number": 1,
+        "gate_name": "Statistical Non-Inferiority",
+        "passed": true,
+        "observed_value": "0.0321",
+        "threshold": "-0.01",
+        "details": "Candidate PR-AUC: 0.9879, Champion PR-AUC: 0.9454, Observed Delta: +0.0425, 95% CI Lower Bound: +0.0321 (Required: >= -0.010)"
+      },
+      {
+        "gate_number": 2,
+        "gate_name": "Operational Recall at Fixed FPR",
+        "passed": true,
+        "observed_value": "0.9994",
+        "threshold": "0.8",
+        "details": "Recall: 0.9994 at FPR: 0.0099 (Threshold: 0.0153, Min Recall Required: 0.80 at FPR <= 0.010)"
+      },
+      {
+        "gate_number": 3,
+        "gate_name": "Single-Request Latency SLO",
+        "passed": true,
+        "observed_value": "0.0",
+        "threshold": "100.0",
+        "details": "P50: 0.00 ms, P95: 0.00 ms, P99: 0.00 ms over 500 requests (SLO: P95 <= 100.0 ms)"
+      },
+      {
+        "gate_number": 4,
+        "gate_name": "Training Data Contract",
+        "passed": true,
+        "observed_value": "100.0",
+        "threshold": "100.0",
+        "details": "Great Expectations suite passed: 100.0% (15/15 passed). Failures: None"
+      },
+      {
+        "gate_number": 5,
+        "gate_name": "Training Reproducibility",
+        "passed": true,
+        "observed_value": "0.0",
+        "threshold": "1e-05",
+        "details": "Max absolute probability difference: 0.00e+00 (Required: <= 1.00e-05)"
+      },
+      {
+        "gate_number": 6,
+        "gate_name": "Slice Performance Equity",
+        "passed": true,
+        "observed_value": "{'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9726, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9918, 'amount_band=low': 0.9828, 'amount_band=mid': 0.9632, 'amount_band=high': 0.9931}",
+        "threshold": "0.7",
+        "details": "Slice results: {'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9726, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9918, 'amount_band=low': 0.9828, 'amount_band=mid': 0.9632, 'amount_band=high': 0.9931}. Violations: None"
+      },
+      {
+        "gate_number": 7,
+        "gate_name": "Artifact Completeness",
+        "passed": true,
+        "observed_value": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash']",
+        "threshold": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash']",
+        "details": "Present: 7/7. Missing required artifacts: None"
+      },
+      {
+        "gate_number": 8,
+        "gate_name": "Model Format & Security",
+        "passed": true,
+        "observed_value": "{'format': 'lightgbm_binary', 'checksum': 'da2263800adb637610d0923c49dbd86fa98e861b15d7b3fbb0bbeb828548959d', 'git_dirty': False}",
+        "threshold": "{'allowed_formats': ['xgboost_json', 'lightgbm_text', 'xgboost_ubj', 'lightgbm_binary'], 'git_dirty': False}",
+        "details": "Security check passed: Native format, valid checksum, clean git SHA."
+      }
+    ]
+  }
+}

@@ -12,7 +12,9 @@ Enforces:
 3. Reads password from environment variable SENTINEL_DB_PASSWORD or prompts/generates safely.
 """
 
+import base64
 import os
+import secrets
 import subprocess
 import sys
 
@@ -58,6 +60,20 @@ stringData:
   BACKEND_STORE_URI: postgresql+psycopg2://sentinel:{password}@postgres.sentinel-data.svc.cluster.local:5432/mlflow
 """,
     },
+    {
+        "path": "infra/k8s/base/mlops/airflow-credentials.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: airflow-credentials
+  namespace: sentinel-mlops
+type: Opaque
+stringData:
+  AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow_user:{airflow_password}@postgres.sentinel-data.svc.cluster.local:5432/sentinel_airflow
+  AIRFLOW__CORE__FERNET_KEY: {fernet_key}
+  AIRFLOW_ADMIN_PASSWORD: {airflow_admin_password}
+""",
+    },
 ]
 
 
@@ -70,6 +86,15 @@ def main() -> None:
             print("ERROR: Pass password via SENTINEL_DB_PASSWORD env or arg.")
             sys.exit(1)
 
+    airflow_password = os.getenv("SENTINEL_AIRFLOW_PASSWORD") or secrets.token_urlsafe(32)
+    fernet_key = (
+        os.getenv("SENTINEL_AIRFLOW_FERNET_KEY")
+        or base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
+    )
+    airflow_admin_password = os.getenv("SENTINEL_AIRFLOW_ADMIN_PASSWORD") or secrets.token_urlsafe(
+        32
+    )
+
     sops_bin = (
         "/home/abdulrehman/.local/bin/sops"
         if os.path.exists("/home/abdulrehman/.local/bin/sops")
@@ -78,7 +103,12 @@ def main() -> None:
 
     for entry in SECRETS:
         target_path = entry["path"]
-        content = entry["yaml"].format(password=password)
+        content = entry["yaml"].format(
+            password=password,
+            airflow_password=airflow_password,
+            fernet_key=fernet_key,
+            airflow_admin_password=airflow_admin_password,
+        )
         with open(target_path, "w", encoding="utf-8") as f:
             f.write(content)
 
