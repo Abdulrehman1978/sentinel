@@ -221,13 +221,15 @@ def evaluate_latency_slo(
 
     passed = p95 <= max_p95_ms
     details = (
-        f"P50: {p50:.2f} ms, P95: {p95:.2f} ms, P99: {p99:.2f} ms over {n_iterations} requests "
-        f"(SLO: P95 <= {max_p95_ms:.1f} ms)"
+        f"P50: {p50:.2f} ms, P95: {p95:.2f} ms, P99: {p99:.2f} ms over {n_iterations} single-row "
+        f"requests in training pod cgroup (AMD64 Linux, CPU limit: 1000m, memory limit: 3072Mi). "
+        f"Evaluates in-pod booster inference latency distinct from serving API overhead "
+        f"(P95 SLO <= {max_p95_ms:.1f} ms)"
     )
 
     return GateResult(
         gate_number=3,
-        gate_name="Single-Request Latency SLO",
+        gate_name="Single-Request Latency SLO (In-Pod Benchmark)",
         passed=passed,
         observed_value=round(p95, 2),
         threshold=max_p95_ms,

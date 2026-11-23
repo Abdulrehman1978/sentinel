@@ -266,32 +266,68 @@ def run_pipeline(
     with mlflow.start_run(run_name=f"retrain_candidate_{mode}") as run:
         cand_run_id = run.info.run_id
 
+        gate5_injection_metadata = None
+        reproducibility_overhead = None
+
         if mode == "rejected_inferior":
             print(
                 "   [Mode: rejected_inferior] Training underconstrained decision stub "
                 "(max_depth=1, n_estimators=1, 200 rows)..."
             )
             # Underconstrained weak learner to test rejection across Gates 1, 2, 5, 6
+            t0_a = time.perf_counter()
             model = lgb.LGBMClassifier(max_depth=1, n_estimators=1, random_state=42, verbose=-1)
             model.fit(X_train.iloc[:200], y_train[:200])
+            _ = time.perf_counter() - t0_a
             cand_probs = np.asarray(model.predict_proba(X_holdout))[:, 1]
             val_probs = np.asarray(model.predict_proba(X_val))[:, 1]
 
-            # Gate 5 perturbation: train second stub with distinct seed and perturb
+            # Gate 5 negative control: inject distinct seed and +0.05 jitter
+            # to verify gate fails closed
+            t0_b = time.perf_counter()
             model_b = lgb.LGBMClassifier(max_depth=1, n_estimators=1, random_state=999, verbose=-1)
             model_b.fit(X_train.iloc[:200], y_train[:200])
+            _ = time.perf_counter() - t0_b
             probs_run_a = cand_probs[:1000]
             probs_run_b = np.asarray(model_b.predict_proba(X_holdout))[:1000, 1] + 0.05
+            gate5_injection_metadata = {
+                "injected_negative_control": True,
+                "injected_perturbation_type": "seed_perturbation_and_score_jitter",
+                "injected_jitter": 0.05,
+                "purpose": (
+                    "Negative control validation demonstrating Gate 5 rejection "
+                    "on reproducibility divergence"
+                ),
+            }
         else:
-            # Train full candidate model
+            # Train full candidate model (Pass 1)
+            t0_pass1 = time.perf_counter()
             model, scaler = train_model("lightgbm", X_train, y_train, scale_pos_weight)
+            t1_pass1 = time.perf_counter()
+            primary_train_sec = t1_pass1 - t0_pass1
             cand_probs = predict_probs(model, scaler, X_holdout)
             val_probs = predict_probs(model, scaler, X_val)
 
-            # Gate 5: repeat training from scratch with identical seed 42 to verify determinism
+            # Gate 5: repeat training from scratch with identical seed 42 (Pass 2)
+            t0_pass2 = time.perf_counter()
             model_b, scaler_b = train_model("lightgbm", X_train, y_train, scale_pos_weight)
+            t1_pass2 = time.perf_counter()
+            verify_train_sec = t1_pass2 - t0_pass2
             probs_run_a = cand_probs[:1000]
             probs_run_b = predict_probs(model_b, scaler_b, X_holdout)[:1000]
+            reproducibility_overhead = {
+                "primary_training_duration_seconds": round(primary_train_sec, 3),
+                "verification_retrain_duration_seconds": round(verify_train_sec, 3),
+                "total_training_duration_seconds": round(primary_train_sec + verify_train_sec, 3),
+                "reproducibility_check_overhead_ratio": round(
+                    verify_train_sec / max(0.001, primary_train_sec), 3
+                ),
+            }
+            print(
+                f"   [Gate 5 Profiling] Primary training: {primary_train_sec:.2f}s | "
+                f"Verification retrain: {verify_train_sec:.2f}s | "
+                f"Overhead: {reproducibility_overhead['reproducibility_check_overhead_ratio']:.1%}"
+            )
 
             try:
                 mlflow.lightgbm.log_model(model, artifact_path="model")
@@ -330,6 +366,20 @@ def run_pipeline(
             f"SHA-256: {expected_checksum[:16]}..."
         )
 
+        # Decoupled Reference Checksum Storage:
+        # Checksum is logged independently into MLflow run tags prior to gate evaluation
+        checksum_source = f"mlflow_run_tag:sentinel.booster_sha256 (run_id={cand_run_id})"
+        if client:
+            try:
+                client.set_tag(cand_run_id, "sentinel.booster_sha256", expected_checksum)
+                client.set_tag(cand_run_id, "sentinel.booster_format", model_format)
+                print(
+                    f"   Stored reference booster checksum in MLflow run tag: "
+                    f"{expected_checksum[:16]}..."
+                )
+            except Exception as e:
+                print(f"   Warning: could not set MLflow run tags: {e}")
+
         artifact_manifest = {
             "signature": True,
             "input_example": True,
@@ -338,6 +388,8 @@ def run_pipeline(
             "dataset_hash": splits.holdout_hash,
             "environment_lock": "uv.lock",
             "holdout_hash": splits.holdout_hash,
+            "model_checksum": expected_checksum,
+            "checksum_storage_source": checksum_source,
         }
 
         # Calculate training split amount quantiles for Gate 6 slice evaluation
@@ -406,6 +458,28 @@ def run_pipeline(
                 print(f"   Verified Champion model remains intact at Version {curr_champ.version}.")
 
         # Structure audit output
+        gates_eval_dict: dict[str, Any] = {
+            "all_passed": report.passed,
+            "challenger_promoted": challenger_promoted,
+            "champion_preserved": champion_preserved,
+        }
+        if gate5_injection_metadata:
+            gates_eval_dict["gate5_negative_control_injection"] = gate5_injection_metadata
+        if reproducibility_overhead:
+            gates_eval_dict["reproducibility_overhead_measurement"] = reproducibility_overhead
+
+        gates_eval_dict["gates"] = [
+            {
+                "gate_number": g.gate_number,
+                "gate_name": g.gate_name,
+                "passed": g.passed,
+                "observed_value": str(g.observed_value),
+                "threshold": str(g.threshold),
+                "details": g.details,
+            }
+            for g in report.gates
+        ]
+
         audit_output = {
             "metadata": {
                 "timestamp": datetime.now(UTC).isoformat(),
@@ -415,23 +489,12 @@ def run_pipeline(
                 "git_sha": git_sha,
                 "holdout_hash": splits.holdout_hash,
                 "candidate_checksum": expected_checksum,
+                "checksum_storage_source": checksum_source,
+                "training_container_image": os.getenv(
+                    "CONTAINER_IMAGE_NAME", "sentinel-training:latest"
+                ),
             },
-            "gates_evaluation": {
-                "all_passed": report.passed,
-                "challenger_promoted": challenger_promoted,
-                "champion_preserved": champion_preserved,
-                "gates": [
-                    {
-                        "gate_number": g.gate_number,
-                        "gate_name": g.gate_name,
-                        "passed": g.passed,
-                        "observed_value": str(g.observed_value),
-                        "threshold": str(g.threshold),
-                        "details": g.details,
-                    }
-                    for g in report.gates
-                ],
-            },
+            "gates_evaluation": gates_eval_dict,
         }
 
         out_path = Path(output_dir)
