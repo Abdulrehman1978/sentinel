@@ -209,6 +209,53 @@ def test_gate6_slice_equity_with_skip_rule() -> None:
     assert result.observed_value["type=TRANSFER"] >= 0.70
 
 
+def test_gate6_slice_equity_dual_criteria_fails_on_champion_degradation() -> None:
+    # TRANSFER slice: champion has perfect separation (PR-AUC = 1.0).
+    # Candidate has overlapping scores yielding PR-AUC ~0.78
+    # (above floor 0.70, but (1.0-0.78)/1.0 = 22% > 5% degradation).
+    df = pd.DataFrame(
+        {
+            "type": ["TRANSFER"] * 100,
+            "amount": [500.0] * 100,
+            "isFraud": [1] * 50 + [0] * 50,
+            "fraud_prob": [0.30] * 15 + [0.85] * 35 + [0.70] * 15 + [0.10] * 35,
+            "champ_fraud_prob": [0.99] * 50 + [0.01] * 50,
+        }
+    )
+    result = evaluate_slice_equity(
+        df,
+        champ_prob_col="champ_fraud_prob",
+        min_slice_prauc=0.70,
+        max_relative_degradation=0.05,
+        min_positives=30,
+        amount_quantiles=(200.0, 800.0),
+    )
+    assert result.passed is False
+    assert "degraded" in result.details
+
+
+def test_gate6_slice_equity_dual_criteria_passes_when_within_tolerance() -> None:
+    # TRANSFER slice has champion PR-AUC ~1.0, candidate is identical -> passes
+    df = pd.DataFrame(
+        {
+            "type": ["TRANSFER"] * 100,
+            "amount": [500.0] * 100,
+            "isFraud": [1] * 50 + [0] * 50,
+            "fraud_prob": [0.99] * 50 + [0.01] * 50,
+            "champ_fraud_prob": [0.99] * 50 + [0.01] * 50,
+        }
+    )
+    result = evaluate_slice_equity(
+        df,
+        champ_prob_col="champ_fraud_prob",
+        min_slice_prauc=0.70,
+        max_relative_degradation=0.05,
+        min_positives=30,
+        amount_quantiles=(200.0, 800.0),
+    )
+    assert result.passed is True
+
+
 def test_gate7_artifact_completeness_passes() -> None:
     manifest = {
         "signature": True,
@@ -234,6 +281,21 @@ def test_gate7_artifact_completeness_fails_on_missing_artifact() -> None:
     assert "shap_summary_path" in result.details
 
 
+def test_gate7_artifact_completeness_fails_on_placeholder_git_sha() -> None:
+    placeholder_manifest = {
+        "signature": True,
+        "input_example": True,
+        "shap_summary_path": "s3://sentinel-models/shap/summary.png",
+        "git_sha": "git_unknown_sha",
+        "dataset_hash": "sha256_dataset_abc",
+        "environment_lock": "uv.lock",
+        "holdout_hash": "sha256_holdout_123",
+    }
+    result = evaluate_artifact_completeness(placeholder_manifest)
+    assert result.passed is False
+    assert "valid_git_sha" in result.details
+
+
 def test_gate8_model_security_passes() -> None:
     model_bytes = b"lightgbm booster binary serialized model payload"
     checksum = hashlib.sha256(model_bytes).hexdigest()
@@ -241,10 +303,25 @@ def test_gate8_model_security_passes() -> None:
         model_format="lightgbm_binary",
         model_bytes=model_bytes,
         expected_checksum=checksum,
+        git_sha="3a1fc31d0fbe",
         git_dirty=False,
     )
     assert result.passed is True
     assert result.gate_number == 8
+
+
+def test_gate8_model_security_fails_on_placeholder_git_sha() -> None:
+    model_bytes = b"lightgbm booster binary serialized model payload"
+    checksum = hashlib.sha256(model_bytes).hexdigest()
+    result = evaluate_model_security(
+        model_format="lightgbm_binary",
+        model_bytes=model_bytes,
+        expected_checksum=checksum,
+        git_sha="git_unknown_sha",
+        git_dirty=False,
+    )
+    assert result.passed is False
+    assert "Invalid or placeholder Git commit SHA" in result.details
 
 
 def test_gate8_model_security_fails_on_pickle_format() -> None:
@@ -254,6 +331,7 @@ def test_gate8_model_security_fails_on_pickle_format() -> None:
         model_format="pickle",
         model_bytes=model_bytes,
         expected_checksum=checksum,
+        git_sha="3a1fc31d0fbe",
         git_dirty=False,
     )
     assert result.passed is False
@@ -267,6 +345,7 @@ def test_gate8_model_security_fails_on_dirty_git() -> None:
         model_format="lightgbm_binary",
         model_bytes=model_bytes,
         expected_checksum=checksum,
+        git_sha="3a1fc31d0fbe",
         git_dirty=True,
     )
     assert result.passed is False
@@ -533,6 +612,7 @@ def test_gate8_boundary_checksum_and_format() -> None:
         model_format="lightgbm_binary",
         model_bytes=model_bytes,
         expected_checksum=valid_checksum,
+        git_sha="3a1fc31d0fbe",
         git_dirty=False,
     )
     assert res_pass.passed is True
@@ -543,6 +623,7 @@ def test_gate8_boundary_checksum_and_format() -> None:
         model_format="lightgbm_binary",
         model_bytes=model_bytes,
         expected_checksum=tampered_checksum,
+        git_sha="3a1fc31d0fbe",
         git_dirty=False,
     )
     assert res_fail.passed is False

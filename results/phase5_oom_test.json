@@ -1,20 +1,25 @@
 {
   "metadata": {
-    "timestamp": "2026-11-22T12:56:45+00:00",
+    "timestamp": "2026-11-23T07:02:18+00:00",
     "mode": "oom_test",
-    "pod_name": "retrain-candidate-pod-l576znzk",
+    "workload": "synthetic_memory_allocator",
+    "git_sha": "4491fab4bab5b7ef168057433db681182fbdcff3",
+    "pod_name": "retrain-candidate-pod-ew8bomx9",
     "namespace": "sentinel-mlops",
-    "memory_request": "128Mi",
-    "memory_limit": "256Mi"
+    "container_id": "containerd://9ee42f2508a548133dc4ba7e0cdcf1cd7637ba938b63f4d0bda47b6d27c4e822",
+    "image_id": "docker.io/library/import-2026-11-23@sha256:b0ca9795f18e0406a96ba97c971d25f95b6c9b9ed17423bd55ab09dd9faeb4a5",
+    "raw_describe_file": "results/phase5_oom_describe.txt"
   },
   "cgroup_isolation": {
-    "target_pod_status": "Failed",
-    "container_name": "base",
-    "exit_code": 137,
+    "memory_request": "128Mi",
+    "memory_limit": "256Mi",
     "termination_reason": "OOMKilled",
-    "kernel_oom_triggered": true,
+    "exit_code": 137,
+    "started": "2026-11-23T07:02:06+00:00",
+    "finished": "2026-11-23T07:02:18+00:00",
+    "cgroup_enforced": true,
     "airflow_scheduler_isolated": true,
-    "airflow_scheduler_status": "Running",
-    "airflow_scheduler_restarts": 0
+    "airflow_scheduler_restarts": 0,
+    "airflow_scheduler_status": "Running"
   }
 }

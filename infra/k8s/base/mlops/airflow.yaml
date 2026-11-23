@@ -143,6 +143,15 @@ spec:
             - name: airflow-dags
               mountPath: /opt/airflow/dags/retrain_and_gate.py
               subPath: retrain_and_gate.py
+            - name: airflow-dags
+              mountPath: /opt/airflow/dags/ingest_validate.py
+              subPath: ingest_validate.py
+            - name: airflow-dags
+              mountPath: /opt/airflow/dags/scheduled_retrain.py
+              subPath: scheduled_retrain.py
+            - name: airflow-dags
+              mountPath: /opt/airflow/dags/retrain_on_drift.py
+              subPath: retrain_on_drift.py
             - name: airflow-logs
               mountPath: /opt/airflow/logs
             - name: airflow-tmp

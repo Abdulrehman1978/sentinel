@@ -1,24 +1,33 @@
 {
   "metadata": {
-    "timestamp": "2026-11-22T12:52:08.037630+00:00",
+    "timestamp": "2026-11-23T07:00:07.501748+00:00",
     "mode": "passing",
-    "candidate_run_id": "f49ed0fe8cd64d6ab43fca5883305f18",
+    "candidate_run_id": "d37db9b8eca844fe863e6b43c7363b4a",
     "champion_version": "1",
-    "git_sha": "git_unknown_sha",
-    "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f"
+    "git_sha": "4491fab4bab5b7ef168057433db681182fbdcff3",
+    "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
+    "candidate_checksum": "dbbf2fba2bc467c8075a2aef10c523425b02bf8b9bc2f033c975b3c81b6f8711",
+    "checksum_storage_source": "mlflow_run_tag:sentinel.booster_sha256 (run_id=d37db9b8eca844fe863e6b43c7363b4a)",
+    "training_container_image": "sentinel-training:latest"
   },
   "gates_evaluation": {
     "all_passed": true,
     "challenger_promoted": true,
     "champion_preserved": true,
+    "reproducibility_overhead_measurement": {
+      "primary_training_duration_seconds": 41.402,
+      "verification_retrain_duration_seconds": 36.28,
+      "total_training_duration_seconds": 77.682,
+      "reproducibility_check_overhead_ratio": 0.876
+    },
     "gates": [
       {
         "gate_number": 1,
         "gate_name": "Statistical Non-Inferiority",
         "passed": true,
-        "observed_value": "0.0321",
+        "observed_value": "-0.0051",
         "threshold": "-0.01",
-        "details": "Candidate PR-AUC: 0.9879, Champion PR-AUC: 0.9454, Observed Delta: +0.0425, 95% CI Lower Bound: +0.0321 (Required: >= -0.010)"
+        "details": "Candidate PR-AUC: 0.9879, Champion PR-AUC: 0.9903, Observed Delta: -0.0024, 95% CI Lower Bound: -0.0051 (Required: >= -0.010)"
       },
       {
         "gate_number": 2,
@@ -26,15 +35,15 @@
         "passed": true,
         "observed_value": "0.9994",
         "threshold": "0.8",
-        "details": "Recall: 0.9994 at FPR: 0.0099 (Threshold: 0.0153, Min Recall Required: 0.80 at FPR <= 0.010)"
+        "details": "Recall: 0.9994 at FPR: 0.0094 (Threshold: 0.0163, Min Recall Required: 0.80 at FPR <= 0.010)"
       },
       {
         "gate_number": 3,
-        "gate_name": "Single-Request Latency SLO",
+        "gate_name": "Single-Request Latency SLO (In-Pod Benchmark)",
         "passed": true,
-        "observed_value": "0.0",
+        "observed_value": "1.05",
         "threshold": "100.0",
-        "details": "P50: 0.00 ms, P95: 0.00 ms, P99: 0.00 ms over 500 requests (SLO: P95 <= 100.0 ms)"
+        "details": "P50: 0.73 ms, P95: 1.05 ms, P99: 1.61 ms over 500 single-row requests in training pod cgroup (AMD64 Linux, CPU limit: 1000m, memory limit: 3072Mi). Evaluates in-pod booster inference latency distinct from serving API overhead (P95 SLO <= 100.0 ms)"
       },
       {
         "gate_number": 4,
@@ -50,21 +59,21 @@
         "passed": true,
         "observed_value": "0.0",
         "threshold": "1e-05",
-        "details": "Max absolute probability difference: 0.00e+00 (Required: <= 1.00e-05)"
+        "details": "Max absolute probability difference: 0.00e+00 (Required: <= 1.00e-05). Deterministic training with identical seed reproduces identical tree outputs."
       },
       {
         "gate_number": 6,
         "gate_name": "Slice Performance Equity",
         "passed": true,
         "observed_value": "{'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9726, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9918, 'amount_band=low': 0.9828, 'amount_band=mid': 0.9632, 'amount_band=high': 0.9931}",
-        "threshold": "0.7",
+        "threshold": "{'floor': 0.7, 'max_degradation': 0.05}",
         "details": "Slice results: {'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9726, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9918, 'amount_band=low': 0.9828, 'amount_band=mid': 0.9632, 'amount_band=high': 0.9931}. Violations: None"
       },
       {
         "gate_number": 7,
         "gate_name": "Artifact Completeness",
         "passed": true,
-        "observed_value": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash']",
+        "observed_value": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash', 'model_checksum', 'checksum_storage_source']",
         "threshold": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash']",
         "details": "Present: 7/7. Missing required artifacts: None"
       },
@@ -72,8 +81,8 @@
         "gate_number": 8,
         "gate_name": "Model Format & Security",
         "passed": true,
-        "observed_value": "{'format': 'lightgbm_binary', 'checksum': 'da2263800adb637610d0923c49dbd86fa98e861b15d7b3fbb0bbeb828548959d', 'git_dirty': False}",
-        "threshold": "{'allowed_formats': ['xgboost_json', 'lightgbm_text', 'xgboost_ubj', 'lightgbm_binary'], 'git_dirty': False}",
+        "observed_value": "{'format': 'lightgbm_text', 'checksum': 'dbbf2fba2bc467c8075a2aef10c523425b02bf8b9bc2f033c975b3c81b6f8711', 'git_sha': '4491fab4bab5b7ef168057433db681182fbdcff3', 'git_dirty': False}",
+        "threshold": "{'allowed_formats': ['lightgbm_text', 'lightgbm_binary', 'xgboost_ubj', 'xgboost_json'], 'git_dirty': False, 'valid_git_sha': True}",
         "details": "Security check passed: Native format, valid checksum, clean git SHA."
       }
     ]

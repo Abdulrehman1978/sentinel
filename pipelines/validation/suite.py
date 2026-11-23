@@ -165,3 +165,58 @@ def run_data_validation(
         "success_percent": round(success_percent, 2),
         "failed_expectations": failed_expectations,
     }
+
+
+def main() -> None:
+    import argparse
+    import os
+    import sys
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description="Sentinel Data Validation Contract Runner")
+    parser.add_argument("--data-path", default="data/raw/paysim.csv", help="Path or S3 URI to data")
+    parser.add_argument("--min-step", type=int, default=1, help="Minimum simulation step")
+    parser.add_argument("--max-step", type=int, default=743, help="Maximum simulation step")
+    parser.add_argument("--sample-rows", type=int, default=10000, help="Row count to validate")
+    args = parser.parse_args()
+
+    print("\n=======================================================")
+    print("SENTINEL DATA INGESTION VALIDATION CONTRACT")
+    print(f"Data Source: {args.data_path}")
+    print("=======================================================\n")
+
+    if args.data_path.startswith("s3://"):
+        import s3fs
+
+        s3_endpoint = os.getenv(
+            "MLFLOW_S3_ENDPOINT_URL", "http://minio.sentinel-data.svc.cluster.local:9000"
+        )
+        fs = s3fs.S3FileSystem(
+            key=os.getenv("AWS_ACCESS_KEY_ID", "minioadmin"),
+            secret=os.getenv("AWS_SECRET_ACCESS_KEY", "minioadmin_password"),
+            client_kwargs={"endpoint_url": s3_endpoint},
+        )
+        s3_path = args.data_path.replace("s3://", "")
+        with fs.open(s3_path, "rb") as f:
+            df = pd.read_csv(f, nrows=args.sample_rows)
+    else:
+        p = Path(args.data_path)
+        if not p.exists():
+            print(f"ERROR: Dataset not found at {p}")
+            sys.exit(1)
+        df = pd.read_csv(p, nrows=args.sample_rows)
+
+    print(f"Validating {len(df):,} sample records against Great Expectations contract...")
+    result = run_data_validation(df, min_step=args.min_step, max_step=args.max_step)
+
+    print(f"Result: success={result['success']} ({result['success_percent']}%)")
+    if not result["success"]:
+        print(f"CONTRACT VIOLATIONS: {result['failed_expectations']}")
+        print("FAIL CLOSED: Quarantining dataset. Alerting on-call.")
+        sys.exit(1)
+
+    print("Data contract passed. Dataset approved for ingestion/training.")
+
+
+if __name__ == "__main__":
+    main()

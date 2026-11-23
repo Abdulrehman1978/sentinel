@@ -17,7 +17,7 @@ The fallback to Prefect is triggered if:
 1. Airflow idle cgroup memory (`memory.current`) exceeds **1.2 GiB (1,228 MiB)**; OR
 2. Total **idle** `kind` cluster memory usage exceeds **4.5 GiB (4,608 MiB)** on the developer workstation.
 
-*Note on Training Peak vs. Idle Baseline*: Training execution does not run inside the Airflow pod; it runs in isolated ephemeral pods via `KubernetesPodOperator` (`requests: 1024Mi`, `limits: 3072Mi`). During training, cluster memory peaks at ~6.9 GiB, leaving ~2.8 GiB headroom inside WSL's 9.71 GiB allocation and preserving >2.3 GiB free physical RAM on the 16 GB Windows host. The Prefect fallback gate is strictly scoped to **idle cluster memory** (< 4.5 GiB) so that valid, bounded training runs do not trigger a false-positive platform migration.
+*Note on Training Peak vs. Idle Baseline*: Training execution does not run inside the Airflow pod; it runs in isolated ephemeral pods via `KubernetesPodOperator` (`requests: 1024Mi`, `limits: 3072Mi`). During training, cluster memory peaks at **6.675 GiB** (measured via `docker stats`), leaving **3.035 GiB** headroom inside WSL's 9.71 GiB allocation and preserving >2.3 GiB free physical RAM on the 16 GB Windows host. The Prefect fallback gate is strictly scoped to **idle cluster memory** (< 4.5 GiB Kind, < 1.2 GiB Airflow container) so that valid, bounded training runs do not trigger a false-positive platform migration.
 
 ### Benchmark Results (Phase 5 Checkpoint a & b)
 - **Idle Memory at Boot (empty DAG bag)**: `memory.current` measured `1,014 MiB` (`anon`: 922 MiB, `file`: 50 MiB).
