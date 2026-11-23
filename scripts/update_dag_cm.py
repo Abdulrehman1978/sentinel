@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Update airflow-dags-configmap.yaml with all DAG source files and apply to cluster."""
+
 import subprocess
 from pathlib import Path
 
