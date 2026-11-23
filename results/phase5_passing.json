@@ -4,11 +4,11 @@
     "mode": "passing",
     "candidate_run_id": "d37db9b8eca844fe863e6b43c7363b4a",
     "champion_version": "1",
-    "git_sha": "4491fab4bab5b7ef168057433db681182fbdcff3",
+    "git_sha": "d547f86fe1c037d45a7237532154fc58b916d559",
     "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
     "candidate_checksum": "dbbf2fba2bc467c8075a2aef10c523425b02bf8b9bc2f033c975b3c81b6f8711",
     "checksum_storage_source": "mlflow_run_tag:sentinel.booster_sha256 (run_id=d37db9b8eca844fe863e6b43c7363b4a)",
-    "training_container_image": "sentinel-training:latest"
+    "training_container_image": "ghcr.io/abdulrehman1978/sentinel-training:d547f86"
   },
   "gates_evaluation": {
     "all_passed": true,
@@ -25,9 +25,9 @@
         "gate_number": 1,
         "gate_name": "Statistical Non-Inferiority",
         "passed": true,
-        "observed_value": "-0.0051",
+        "observed_value": "-0.0030",
         "threshold": "-0.01",
-        "details": "Candidate PR-AUC: 0.9879, Champion PR-AUC: 0.9903, Observed Delta: -0.0024, 95% CI Lower Bound: -0.0051 (Required: >= -0.010)"
+        "details": "Candidate PR-AUC: 0.9879, Champion PR-AUC: 0.9882, Observed Delta: -0.0003, 95% CI Lower Bound: -0.0030 (Required: >= -0.010)"
       },
       {
         "gate_number": 2,
@@ -81,7 +81,7 @@
         "gate_number": 8,
         "gate_name": "Model Format & Security",
         "passed": true,
-        "observed_value": "{'format': 'lightgbm_text', 'checksum': 'dbbf2fba2bc467c8075a2aef10c523425b02bf8b9bc2f033c975b3c81b6f8711', 'git_sha': '4491fab4bab5b7ef168057433db681182fbdcff3', 'git_dirty': False}",
+        "observed_value": "{'format': 'lightgbm_text', 'checksum': 'dbbf2fba2bc467c8075a2aef10c523425b02bf8b9bc2f033c975b3c81b6f8711', 'git_sha': 'd547f86fe1c037d45a7237532154fc58b916d559', 'git_dirty': False}",
         "threshold": "{'allowed_formats': ['lightgbm_text', 'lightgbm_binary', 'xgboost_ubj', 'xgboost_json'], 'git_dirty': False, 'valid_git_sha': True}",
         "details": "Security check passed: Native format, valid checksum, clean git SHA."
       }

@@ -3,7 +3,7 @@
     "timestamp": "2026-11-23T07:02:18+00:00",
     "mode": "oom_test",
     "workload": "synthetic_memory_allocator",
-    "git_sha": "4491fab4bab5b7ef168057433db681182fbdcff3",
+    "git_sha": "d547f86fe1c037d45a7237532154fc58b916d559",
     "pod_name": "retrain-candidate-pod-ew8bomx9",
     "namespace": "sentinel-mlops",
     "container_id": "containerd://9ee42f2508a548133dc4ba7e0cdcf1cd7637ba938b63f4d0bda47b6d27c4e822",
