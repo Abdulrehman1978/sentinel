@@ -1,17 +1,25 @@
 {
   "metadata": {
-    "timestamp": "2026-11-23T05:37:43.007170+00:00",
+    "timestamp": "2026-11-23T06:54:51.320807+00:00",
     "mode": "rejected_inferior",
-    "candidate_run_id": "a2ec578987c3493bae3767d06b2defbb",
+    "candidate_run_id": "ce8da47ac9634319b01a891f46dc07d8",
     "champion_version": "1",
-    "git_sha": "178de445d0c7f38b92dfcdbc1f1057f67da7623e",
+    "git_sha": "4491fab4bab5b7ef168057433db681182fbdcff3",
     "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
-    "candidate_checksum": "8f76166880b75a6418d8ecd396212e624ac79dbb1731c36cb2c52e6ccb4aa892"
+    "candidate_checksum": "8f76166880b75a6418d8ecd396212e624ac79dbb1731c36cb2c52e6ccb4aa892",
+    "checksum_storage_source": "mlflow_run_tag:sentinel.booster_sha256 (run_id=ce8da47ac9634319b01a891f46dc07d8)",
+    "training_container_image": "sentinel-training:latest"
   },
   "gates_evaluation": {
     "all_passed": false,
     "challenger_promoted": false,
     "champion_preserved": true,
+    "gate5_negative_control_injection": {
+      "injected_negative_control": true,
+      "injected_perturbation_type": "seed_perturbation_and_score_jitter",
+      "injected_jitter": 0.05,
+      "purpose": "Negative control validation demonstrating Gate 5 rejection on reproducibility divergence"
+    },
     "gates": [
       {
         "gate_number": 1,
@@ -31,11 +39,11 @@
       },
       {
         "gate_number": 3,
-        "gate_name": "Single-Request Latency SLO",
+        "gate_name": "Single-Request Latency SLO (In-Pod Benchmark)",
         "passed": true,
-        "observed_value": "1.13",
+        "observed_value": "1.05",
         "threshold": "100.0",
-        "details": "P50: 0.79 ms, P95: 1.13 ms, P99: 1.84 ms over 500 requests (SLO: P95 <= 100.0 ms)"
+        "details": "P50: 0.75 ms, P95: 1.05 ms, P99: 1.52 ms over 500 single-row requests in training pod cgroup (AMD64 Linux, CPU limit: 1000m, memory limit: 3072Mi). Evaluates in-pod booster inference latency distinct from serving API overhead (P95 SLO <= 100.0 ms)"
       },
       {
         "gate_number": 4,
@@ -65,7 +73,7 @@
         "gate_number": 7,
         "gate_name": "Artifact Completeness",
         "passed": true,
-        "observed_value": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash']",
+        "observed_value": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash', 'model_checksum', 'checksum_storage_source']",
         "threshold": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash']",
         "details": "Present: 7/7. Missing required artifacts: None"
       },
@@ -73,8 +81,8 @@
         "gate_number": 8,
         "gate_name": "Model Format & Security",
         "passed": true,
-        "observed_value": "{'format': 'lightgbm_text', 'checksum': '8f76166880b75a6418d8ecd396212e624ac79dbb1731c36cb2c52e6ccb4aa892', 'git_sha': '178de445d0c7f38b92dfcdbc1f1057f67da7623e', 'git_dirty': False}",
-        "threshold": "{'allowed_formats': ['xgboost_ubj', 'lightgbm_binary', 'xgboost_json', 'lightgbm_text'], 'git_dirty': False, 'valid_git_sha': True}",
+        "observed_value": "{'format': 'lightgbm_text', 'checksum': '8f76166880b75a6418d8ecd396212e624ac79dbb1731c36cb2c52e6ccb4aa892', 'git_sha': '4491fab4bab5b7ef168057433db681182fbdcff3', 'git_dirty': False}",
+        "threshold": "{'allowed_formats': ['lightgbm_binary', 'xgboost_ubj', 'xgboost_json', 'lightgbm_text'], 'git_dirty': False, 'valid_git_sha': True}",
         "details": "Security check passed: Native format, valid checksum, clean git SHA."
       }
     ]

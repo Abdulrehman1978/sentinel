@@ -9,18 +9,18 @@ metadata:
 data:
   retrain_and_gate.py: |
     """pipelines/dags/retrain_and_gate.py
-
+    
     Airflow DAG orchestrating candidate retraining and automated evaluation gating
     via KubernetesPodOperator in sentinel-mlops namespace.
     Exposes both continuous_retraining_and_gating and train_evaluate_register.
     """
-
+    
     from datetime import datetime
-
+    
     from airflow import DAG
     from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
     from kubernetes.client import models as k8s
-
+    
     default_args = {
         "owner": "sentinel",
         "depends_on_past": False,
@@ -28,8 +28,8 @@ data:
         "email_on_retry": False,
         "retries": 0,
     }
-
-
+    
+    
     def build_retraining_dag(dag_id: str, description: str, tags: list[str]) -> DAG:
         """Factory function generating idempotent retraining and gating DAGs."""
         dag_instance = DAG(
@@ -41,7 +41,7 @@ data:
             catchup=False,
             tags=tags,
         )
-
+    
         # Enforce Pod Security Standards: restricted
         pod_security_context = k8s.V1PodSecurityContext(
             run_as_non_root=True,
@@ -49,13 +49,13 @@ data:
             run_as_group=10001,
             seccomp_profile=k8s.V1SeccompProfile(type="RuntimeDefault"),
         )
-
+    
         container_security_context = k8s.V1SecurityContext(
             allow_privilege_escalation=False,
             capabilities=k8s.V1Capabilities(drop=["ALL"]),
             read_only_root_filesystem=False,
         )
-
+    
         with dag_instance:
             KubernetesPodOperator(
                 task_id="retrain_and_evaluate_candidate",
@@ -115,16 +115,16 @@ data:
                 is_delete_operator_pod=False,
                 on_finish_action="keep_pod",
             )
-
+    
         return dag_instance
-
-
+    
+    
     dag = build_retraining_dag(
         "continuous_retraining_and_gating",
         "Automated retraining pipeline with isolated KubernetesPodOperator evaluation gates",
         ["mlops", "sentinel", "retraining", "gates"],
     )
-
+    
     train_evaluate_register = build_retraining_dag(
         "train_evaluate_register",
         "Candidate model retraining, 8 pure evaluation gates, and registry promotion",
@@ -132,17 +132,17 @@ data:
     )
   ingest_validate.py: |
     """pipelines/dags/ingest_validate.py
-
+    
     Airflow DAG orchestrating data ingestion and contract validation via Great Expectations.
     Enforces fail-closed data quality gates before datasets are permitted into training.
     """
-
+    
     from datetime import datetime
-
+    
     from airflow import DAG
     from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
     from kubernetes.client import models as k8s
-
+    
     default_args = {
         "owner": "sentinel",
         "depends_on_past": False,
@@ -150,7 +150,7 @@ data:
         "email_on_retry": False,
         "retries": 0,
     }
-
+    
     with DAG(
         dag_id="ingest_validate",
         default_args=default_args,
@@ -166,13 +166,13 @@ data:
             run_as_group=10001,
             seccomp_profile=k8s.V1SeccompProfile(type="RuntimeDefault"),
         )
-
+    
         container_security_context = k8s.V1SecurityContext(
             allow_privilege_escalation=False,
             capabilities=k8s.V1Capabilities(drop=["ALL"]),
             read_only_root_filesystem=False,
         )
-
+    
         validate_data_contract_task = KubernetesPodOperator(
             task_id="validate_data_contract",
             name="validate-data-contract-pod",
@@ -185,8 +185,9 @@ data:
             security_context=pod_security_context,
             container_security_context=container_security_context,
             labels={
-                "app.kubernetes.io/name": "sentinel-validation",
+                "app.kubernetes.io/name": "sentinel-training",
                 "app.kubernetes.io/part-of": "sentinel",
+                "app.kubernetes.io/component": "data-validation",
             },
             env_vars=[
                 k8s.V1EnvVar(
@@ -218,16 +219,16 @@ data:
         )
   scheduled_retrain.py: |
     """pipelines/dags/scheduled_retrain.py
-
+    
     Airflow DAG providing a cron-triggered weekly wrapper around train_evaluate_register
     with configurable SLAs and execution monitoring.
     """
-
+    
     from datetime import datetime, timedelta
-
+    
     from airflow import DAG
     from airflow.operators.trigger_dagrun import TriggerDagRunOperator
-
+    
     default_args = {
         "owner": "sentinel",
         "depends_on_past": False,
@@ -236,7 +237,7 @@ data:
         "retries": 1,
         "retry_delay": timedelta(minutes=5),
     }
-
+    
     with DAG(
         dag_id="scheduled_retrain",
         default_args=default_args,
@@ -259,17 +260,17 @@ data:
         )
   retrain_on_drift.py: |
     """pipelines/dags/retrain_on_drift.py
-
+    
     Airflow DAG providing a webhook-triggered retraining wrapper invoked by the
     Retrain Orchestrator when data or prediction drift is detected.
     Passes drift context (drift score, drifted features, drift report URL) to retraining.
     """
-
+    
     from datetime import datetime
-
+    
     from airflow import DAG
     from airflow.operators.trigger_dagrun import TriggerDagRunOperator
-
+    
     default_args = {
         "owner": "sentinel",
         "depends_on_past": False,
@@ -277,7 +278,7 @@ data:
         "email_on_retry": False,
         "retries": 0,
     }
-
+    
     with DAG(
         dag_id="retrain_on_drift",
         default_args=default_args,

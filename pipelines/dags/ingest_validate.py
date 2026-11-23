@@ -52,8 +52,9 @@ with DAG(
         security_context=pod_security_context,
         container_security_context=container_security_context,
         labels={
-            "app.kubernetes.io/name": "sentinel-validation",
+            "app.kubernetes.io/name": "sentinel-training",
             "app.kubernetes.io/part-of": "sentinel",
+            "app.kubernetes.io/component": "data-validation",
         },
         env_vars=[
             k8s.V1EnvVar(
