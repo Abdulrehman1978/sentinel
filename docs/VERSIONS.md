@@ -57,13 +57,27 @@
 | **Gitleaks** | `v8.30.1` | 2026-03-21 | https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1 | Secret and credential scanning in Git commits. |
 | **Syft** | `v1.57.2` | 2026-11-16 | https://github.com/anchore/syft/releases/tag/v1.57.2 | Software Bill of Materials (SBOM) generator. |
 
-## 6. MLOps Ecosystem (Upcoming Phases)
+## 6. MLOps Ecosystem
 
 | Component | Pinned Version | Release Date | Official Source URL | Justification |
 |---|---|---|---|---|
 | **MLflow** | `3.18.0` | 2026-11-03 | https://pypi.org/project/mlflow/3.18.0/ | Experiment tracking and centralized model registry. |
-| **Great Expectations** | `1.25.0` | 2026-11-12 | https://pypi.org/project/great-expectations/1.25.0/ | Data quality validation contracts. |
+| **Apache Airflow** | `2.10.5` | 2025-02-06 | https://github.com/apache/airflow/releases/tag/2.10.5 | Orchestration engine for candidate retraining and evaluation gating DAGs via KubernetesPodOperator. Release notes: https://airflow.apache.org/docs/apache-airflow/2.10.5/release_notes.html. Airflow 2.10 is the designated maintenance and security LTS release line of Airflow 2.x prior to the 3.0 rewrite (Support Policy: https://airflow.apache.org/docs/apache-airflow/stable/installation/supported-versions.html). |
+| **Great Expectations** | `1.25.0` | 2024-11-12 | https://pypi.org/project/great-expectations/1.25.0/ | Data quality validation contracts enforcing schema, non-null, and range constraints. Release notes: https://github.com/great-expectations/great_expectations/releases/tag/1.25.0. Implements 15 domain expectation rules that expand into 73 atomic validator metrics. |
 | **Evidently** | `0.7.23` | 2026-09-11 | https://pypi.org/project/evidently/0.7.23/ | Statistical drift and model quality evaluation. |
+
+### 6.1 Upstream Airflow Container Vulnerability Audit & Quarantining
+Upstream official container image `apache/airflow:2.10.5-python3.11` scanned via Trivy `v0.76.2` (`--scanners vuln --severity HIGH,CRITICAL`):
+- **Debian 12.9 OS Layer**: 409 vulnerabilities (386 HIGH, 23 CRITICAL)
+- **Bundled Python Packages Layer**: 118 vulnerabilities (106 HIGH, 12 CRITICAL)
+- **Packaged Docker CLI Go Binary**: 26 vulnerabilities (25 HIGH, 1 CRITICAL)
+- **Grand Total**: 553 vulnerabilities (517 HIGH, 36 CRITICAL)
+
+**Security Isolation Justification**:
+Because Apache Airflow's official multi-architecture distribution packages comprehensive system dependencies, compilers, and database client drivers, upstream vendor images cannot achieve the zero-CVE posture maintained in our distroless application containers. Sentinel mitigates these risks via defense-in-depth:
+1. **NetworkPolicy Egress/Ingress Isolation**: Airflow is restricted to communicate solely with its dedicated database (`airflow_db`) and Kubernetes API server, with zero egress to the public internet or inference pods.
+2. **KPO Process Isolation**: Heavy workloads and model training do not execute within Airflow's Python runtime; they run in ephemeral, single-purpose `sentinel-training` pods built from minimal hardened base images with strict non-root PSA restricted policies.
+3. **Internal Cluster Only**: Airflow webserver and scheduler are not exposed via NodePort or LoadBalancer, requiring explicit administrative `kubectl port-forward` with rotated credentials.
 
 ## 7. Machine Learning Core & Scientific Stack
 

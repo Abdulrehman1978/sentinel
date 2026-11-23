@@ -19,8 +19,9 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import auc, precision_recall_curve, roc_curve
+from sklearn.metrics import roc_curve
 
+from pipelines.training.metrics import calc_pr_auc
 from pipelines.validation.suite import run_data_validation
 
 ArrayLike = np.ndarray[Any, Any]
@@ -88,12 +89,6 @@ def evaluate_statistical_non_inferiority(
     y_true = np.asarray(y_true)
     cand_probs = np.asarray(cand_probs)
     champ_probs = np.asarray(champ_probs)
-
-    def calc_pr_auc(y: ArrayLike, p: ArrayLike) -> float:
-        if np.sum(y) == 0:
-            return 0.0
-        precision, recall, _ = precision_recall_curve(y, p)
-        return float(auc(recall, precision))
 
     cand_auc = calc_pr_auc(y_true, cand_probs)
     champ_auc = calc_pr_auc(y_true, champ_probs)
@@ -352,8 +347,7 @@ def evaluate_slice_equity(
             slice_results[slice_key] = f"SKIPPED (N_pos={n_pos} < {min_positives})"
             return
 
-        precision, recall, _ = precision_recall_curve(sub[y_true_col], sub[prob_col])
-        cand_pr_auc = float(auc(recall, precision))
+        cand_pr_auc = calc_pr_auc(sub[y_true_col].to_numpy(), sub[prob_col].to_numpy())
         slice_results[slice_key] = round(cand_pr_auc, 4)
 
         # 1. Absolute floor
@@ -365,8 +359,7 @@ def evaluate_slice_equity(
 
         # 2. Relative non-degradation vs champion (if available)
         if champ_prob_col and champ_prob_col in sub.columns:
-            prec_c, rec_c, _ = precision_recall_curve(sub[y_true_col], sub[champ_prob_col])
-            champ_pr_auc = float(auc(rec_c, prec_c))
+            champ_pr_auc = calc_pr_auc(sub[y_true_col].to_numpy(), sub[champ_prob_col].to_numpy())
             if champ_pr_auc > 0.0:
                 rel_deg = (champ_pr_auc - cand_pr_auc) / champ_pr_auc
                 if rel_deg > max_relative_degradation:

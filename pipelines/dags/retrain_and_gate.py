@@ -5,11 +5,15 @@ via KubernetesPodOperator in sentinel-mlops namespace.
 Exposes both continuous_retraining_and_gating and train_evaluate_register.
 """
 
+import os
 from datetime import datetime
 
 from airflow import DAG
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
 from kubernetes.client import models as k8s
+
+DEFAULT_TRAINING_IMAGE = "ghcr.io/abdulrehman1978/sentinel-training:b5a9897"
+TRAINING_IMAGE = os.environ.get("SENTINEL_TRAINING_IMAGE", DEFAULT_TRAINING_IMAGE)
 
 default_args = {
     "owner": "sentinel",
@@ -51,7 +55,7 @@ def build_retraining_dag(dag_id: str, description: str, tags: list[str]) -> DAG:
             task_id="retrain_and_evaluate_candidate",
             name="retrain-candidate-pod",
             namespace="sentinel-mlops",
-            image="sentinel-training:latest",
+            image=TRAINING_IMAGE,
             image_pull_policy="IfNotPresent",
             in_cluster=True,
             startup_timeout_seconds=300,
