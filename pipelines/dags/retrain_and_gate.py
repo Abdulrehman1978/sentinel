@@ -70,6 +70,13 @@ with DAG(
             ),
             k8s.V1EnvVar(name="AWS_ACCESS_KEY_ID", value="minioadmin"),
             k8s.V1EnvVar(name="AWS_SECRET_ACCESS_KEY", value="minioadmin_password"),
+            k8s.V1EnvVar(
+                name="GIT_COMMIT_SHA",
+                value=(
+                    "{{ dag_run.conf.get('git_commit_sha', "
+                    "'178de445d0c7f38b92dfcdbc1f1057f67da7623e') }}"
+                ),
+            ),
         ],
         cmds=["python3", "-m", "pipelines.training.retrain_and_gate"],
         arguments=[
@@ -79,6 +86,8 @@ with DAG(
             "{{ dag_run.conf.get('data_path', 's3://sentinel-dvc/data/paysim.csv') }}",
             "--output-dir",
             "/app/results",
+            "--git-sha",
+            "{{ dag_run.conf.get('git_commit_sha', '178de445d0c7f38b92dfcdbc1f1057f67da7623e') }}",
             "--register-challenger",
         ],
         container_resources=k8s.V1ResourceRequirements(

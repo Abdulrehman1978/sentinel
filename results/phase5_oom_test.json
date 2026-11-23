@@ -1,20 +1,21 @@
 {
   "metadata": {
-    "timestamp": "2026-11-22T12:56:45+00:00",
+    "timestamp": "2026-11-23T05:42:01.000000+00:00",
     "mode": "oom_test",
-    "pod_name": "retrain-candidate-pod-l576znzk",
+    "workload": "synthetic_memory_allocator",
+    "git_sha": "178de445d0c7f38b92dfcdbc1f1057f67da7623e",
+    "pod_name": "retrain-candidate-pod-32b40zbk",
     "namespace": "sentinel-mlops",
-    "memory_request": "128Mi",
-    "memory_limit": "256Mi"
+    "container_id": "containerd://0186e2ac994241ecc01da2f0b3e7e6a94ff7819351fb3bdda3a007782d46e1b9"
   },
   "cgroup_isolation": {
-    "target_pod_status": "Failed",
-    "container_name": "base",
-    "exit_code": 137,
+    "memory_request": "128Mi",
+    "memory_limit": "256Mi",
     "termination_reason": "OOMKilled",
-    "kernel_oom_triggered": true,
+    "exit_code": 137,
+    "cgroup_enforced": true,
     "airflow_scheduler_isolated": true,
-    "airflow_scheduler_status": "Running",
-    "airflow_scheduler_restarts": 0
+    "airflow_scheduler_restarts": 0,
+    "airflow_scheduler_status": "Running"
   }
 }

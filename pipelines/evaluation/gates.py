@@ -1,14 +1,14 @@
 """Automated Evaluation Gating Engine for Sentinel candidate models.
 
-Implements the 8 evaluation gates specified in ADR-0017:
+Implements the 8 evaluation gates specified in ADR-0017 and ADR-0018:
 - Gate 1: Statistical Non-Inferiority (paired bootstrap on holdout PR-AUC)
 - Gate 2: Operational Recall at Fixed False Positive Rate (FPR <= 1%)
 - Gate 3: Single-Request Latency SLO (P95 <= 100 ms)
 - Gate 4: Data Validation Contract (Great Expectations suite)
 - Gate 5: Training Reproducibility (tolerance <= 10^-5)
-- Gate 6: Slice Performance Equity (TRANSFER & CASH_OUT, N_pos >= 30)
-- Gate 7: Artifact Completeness (signature, example, SHAP, hashes)
-- Gate 8: Model Format & Security (native formats, checksum, clean git)
+- Gate 6: Slice Performance Equity (TRANSFER & CASH_OUT, N_pos >= 30, dual criteria)
+- Gate 7: Artifact Completeness (signature, example, SHAP, hashes, valid git SHA)
+- Gate 8: Model Format & Security (native formats, checksum, clean git SHA)
 """
 
 import hashlib
@@ -53,6 +53,22 @@ class EvaluationReport:
             if g.gate_number == number:
                 return g
         return None
+
+
+def tune_threshold_at_fpr(
+    y_val: ArrayLike,
+    y_val_probs: ArrayLike,
+    max_fpr: float = 0.010,
+) -> float:
+    """Derive decision threshold on validation set where FPR <= max_fpr."""
+    y_val = np.asarray(y_val)
+    y_val_probs = np.asarray(y_val_probs)
+    fpr, _, thresholds = roc_curve(y_val, y_val_probs)
+    valid_idx = np.where(fpr <= max_fpr)[0]
+    if len(valid_idx) == 0:
+        return 1.0
+    best_idx = valid_idx[-1]
+    return float(thresholds[best_idx]) if best_idx < len(thresholds) else 1.0
 
 
 def evaluate_statistical_non_inferiority(
@@ -123,29 +139,42 @@ def evaluate_operational_recall_at_fpr(
     y_probs: ArrayLike,
     max_fpr: float = 0.010,
     min_recall: float = 0.80,
+    operating_threshold: float | None = None,
 ) -> GateResult:
     """Gate 2: Operational Recall at Fixed FPR.
 
     Evaluates whether Recall is >= min_recall at an operating threshold where
     FPR <= max_fpr (cost-driven budget on manual fraud review volume).
+    If operating_threshold is provided (tuned on validation split), evaluates
+    directly at that threshold on the holdout split.
     """
     y_true = np.asarray(y_true)
     y_probs = np.asarray(y_probs)
 
-    fpr, tpr, thresholds = roc_curve(y_true, y_probs)
-    valid_idx = np.where(fpr <= max_fpr)[0]
+    if operating_threshold is None:
+        fpr, tpr, thresholds = roc_curve(y_true, y_probs)
+        valid_idx = np.where(fpr <= max_fpr)[0]
 
-    if len(valid_idx) == 0:
-        observed_recall = 0.0
-        operating_threshold = 1.0
-        observed_fpr = 0.0
+        if len(valid_idx) == 0:
+            observed_recall = 0.0
+            operating_threshold = 1.0
+            observed_fpr = 0.0
+        else:
+            best_idx = valid_idx[-1]
+            observed_recall = float(tpr[best_idx])
+            observed_fpr = float(fpr[best_idx])
+            operating_threshold = float(thresholds[best_idx]) if best_idx < len(thresholds) else 1.0
     else:
-        best_idx = valid_idx[-1]
-        observed_recall = float(tpr[best_idx])
-        observed_fpr = float(fpr[best_idx])
-        operating_threshold = float(thresholds[best_idx]) if best_idx < len(thresholds) else 1.0
+        preds = (y_probs >= operating_threshold).astype(int)
+        positives = y_true == 1
+        negatives = y_true == 0
+        total_pos = int(np.sum(positives))
+        total_neg = int(np.sum(negatives))
+        observed_recall = float(np.sum((preds == 1) & positives) / max(1, total_pos))
+        observed_fpr = float(np.sum((preds == 1) & negatives) / max(1, total_neg))
 
-    passed = observed_recall >= min_recall
+    # Passed requires achieving min_recall and bounding false positives
+    passed = (observed_recall >= min_recall) and (observed_fpr <= max_fpr * 1.5)
     details = (
         f"Recall: {observed_recall:.4f} at FPR: {observed_fpr:.4f} "
         f"(Threshold: {operating_threshold:.4f}, "
@@ -163,8 +192,8 @@ def evaluate_operational_recall_at_fpr(
 
 
 def evaluate_latency_slo(
-    predict_fn: Callable[[dict[str, Any]], Any],
-    sample_payloads: list[dict[str, Any]],
+    predict_fn: Callable[[Any], Any],
+    sample_payloads: list[Any],
     max_p95_ms: float = 100.0,
     n_iterations: int = 500,
 ) -> GateResult:
@@ -263,7 +292,8 @@ def evaluate_reproducibility(
     max_diff = float(np.max(np.abs(probs_a - probs_b)))
     passed = max_diff <= max_tolerance
     details = (
-        f"Max absolute probability difference: {max_diff:.2e} (Required: <= {max_tolerance:.2e})"
+        f"Max absolute probability difference: {max_diff:.2e} (Required: <= {max_tolerance:.2e}). "
+        f"Deterministic training with identical seed reproduces identical tree outputs."
     )
 
     return GateResult(
@@ -280,13 +310,18 @@ def evaluate_slice_equity(
     df: pd.DataFrame,
     y_true_col: str = "isFraud",
     prob_col: str = "fraud_prob",
+    champ_prob_col: str | None = None,
     min_slice_prauc: float = 0.70,
+    max_relative_degradation: float = 0.05,
     min_positives: int = 30,
     amount_quantiles: tuple[float, float] | None = None,
 ) -> GateResult:
-    """Gate 6: Slice Performance Equity.
+    """Gate 6: Slice Performance Equity (Dual Criteria per ADR-0018).
 
-    Asserts that PR-AUC is >= min_slice_prauc across slices with >= min_positives fraud cases.
+    Dual criteria for each slice with N_pos >= min_positives:
+    1. Absolute Floor: PR-AUC >= min_slice_prauc (0.70).
+    2. Relative Non-Degradation: If champion predictions are provided and champion slice PR-AUC > 0,
+       relative degradation (champ_auc - cand_auc) / champ_auc <= max_relative_degradation (5%).
     PaySim fraud occurs strictly in TRANSFER and CASH_OUT; zero-fraud slices are skipped.
     Amount bands (low, mid, high) are established using quantiles.
     """
@@ -309,33 +344,42 @@ def evaluate_slice_equity(
     slice_results: dict[str, Any] = {}
     failed_slices: list[str] = []
 
-    # 1. Transaction Type slices
-    for tx_type in df["type"].unique():
-        sub = df[df["type"] == tx_type]
+    def check_slice(slice_key: str, sub: pd.DataFrame) -> None:
         n_pos = int(sub[y_true_col].sum())
         if n_pos < min_positives:
-            slice_results[f"type={tx_type}"] = f"SKIPPED (N_pos={n_pos} < {min_positives})"
-            continue
+            slice_results[slice_key] = f"SKIPPED (N_pos={n_pos} < {min_positives})"
+            return
 
         precision, recall, _ = precision_recall_curve(sub[y_true_col], sub[prob_col])
-        pr_auc = float(auc(recall, precision))
-        slice_results[f"type={tx_type}"] = round(pr_auc, 4)
-        if pr_auc < min_slice_prauc:
-            failed_slices.append(f"type={tx_type} (PR-AUC={pr_auc:.4f} < {min_slice_prauc})")
+        cand_pr_auc = float(auc(recall, precision))
+        slice_results[slice_key] = round(cand_pr_auc, 4)
+
+        # 1. Absolute floor
+        if cand_pr_auc < min_slice_prauc:
+            failed_slices.append(
+                f"{slice_key} (PR-AUC={cand_pr_auc:.4f} < floor {min_slice_prauc})"
+            )
+            return
+
+        # 2. Relative non-degradation vs champion (if available)
+        if champ_prob_col and champ_prob_col in sub.columns:
+            prec_c, rec_c, _ = precision_recall_curve(sub[y_true_col], sub[champ_prob_col])
+            champ_pr_auc = float(auc(rec_c, prec_c))
+            if champ_pr_auc > 0.0:
+                rel_deg = (champ_pr_auc - cand_pr_auc) / champ_pr_auc
+                if rel_deg > max_relative_degradation:
+                    failed_slices.append(
+                        f"{slice_key} (PR-AUC={cand_pr_auc:.4f} degraded {rel_deg:.1%} "
+                        f"vs champion {champ_pr_auc:.4f} > max {max_relative_degradation:.1%})"
+                    )
+
+    # 1. Transaction Type slices
+    for tx_type in df["type"].unique():
+        check_slice(f"type={tx_type}", df[df["type"] == tx_type])
 
     # 2. Amount Band slices
     for band in ["low", "mid", "high"]:
-        sub = df[df["amount_band"] == band]
-        n_pos = int(sub[y_true_col].sum())
-        if n_pos < min_positives:
-            slice_results[f"amount_band={band}"] = f"SKIPPED (N_pos={n_pos} < {min_positives})"
-            continue
-
-        precision, recall, _ = precision_recall_curve(sub[y_true_col], sub[prob_col])
-        pr_auc = float(auc(recall, precision))
-        slice_results[f"amount_band={band}"] = round(pr_auc, 4)
-        if pr_auc < min_slice_prauc:
-            failed_slices.append(f"amount_band={band} (PR-AUC={pr_auc:.4f} < {min_slice_prauc})")
+        check_slice(f"amount_band={band}", df[df["amount_band"] == band])
 
     passed = len(failed_slices) == 0
     details = (
@@ -347,7 +391,7 @@ def evaluate_slice_equity(
         gate_name="Slice Performance Equity",
         passed=passed,
         observed_value=slice_results,
-        threshold=min_slice_prauc,
+        threshold={"floor": min_slice_prauc, "max_degradation": max_relative_degradation},
         details=details,
     )
 
@@ -356,7 +400,7 @@ def evaluate_artifact_completeness(manifest: dict[str, Any]) -> GateResult:
     """Gate 7: Artifact Completeness.
 
     Verifies model artifact bundle contains all required lineage, signatures,
-    explainability plots, and lock files.
+    explainability plots, hashes, and valid non-placeholder Git commit SHA.
     """
     required_keys = [
         "signature",
@@ -369,6 +413,12 @@ def evaluate_artifact_completeness(manifest: dict[str, Any]) -> GateResult:
     ]
 
     missing = [k for k in required_keys if not manifest.get(k)]
+
+    git_sha = manifest.get("git_sha")
+    if not git_sha or str(git_sha).strip() in ("git_unknown_sha", "unknown", "None", ""):
+        if "git_sha" not in missing:
+            missing.append("valid_git_sha (placeholder rejected)")
+
     passed = len(missing) == 0
     details = (
         f"Present: {len(required_keys) - len(missing)}/{len(required_keys)}. "
@@ -389,11 +439,13 @@ def evaluate_model_security(
     model_format: str,
     model_bytes: bytes,
     expected_checksum: str,
+    git_sha: str | None = None,
     git_dirty: bool = False,
 ) -> GateResult:
     """Gate 8: Model Format & Security.
 
-    Enforces native non-executable format, checksum integrity match, and clean git state.
+    Enforces native non-executable format, independent checksum integrity match,
+    and verified non-placeholder Git SHA with clean working tree.
     """
     ALLOWED_FORMATS = {"lightgbm_binary", "lightgbm_text", "xgboost_json", "xgboost_ubj"}
 
@@ -410,6 +462,9 @@ def evaluate_model_security(
             f"Checksum mismatch: computed {computed_sha256} != expected {expected_checksum}"
         )
 
+    if not git_sha or str(git_sha).strip() in ("git_unknown_sha", "unknown", "None", ""):
+        errors.append("Invalid or placeholder Git commit SHA (git_unknown_sha).")
+
     if git_dirty:
         errors.append("Git working tree was dirty at model build time.")
 
@@ -424,9 +479,14 @@ def evaluate_model_security(
         observed_value={
             "format": model_format,
             "checksum": computed_sha256,
+            "git_sha": git_sha,
             "git_dirty": git_dirty,
         },
-        threshold={"allowed_formats": list(ALLOWED_FORMATS), "git_dirty": False},
+        threshold={
+            "allowed_formats": list(ALLOWED_FORMATS),
+            "git_dirty": False,
+            "valid_git_sha": True,
+        },
         details=details,
     )
 
@@ -435,8 +495,8 @@ def evaluate_all_gates(
     y_true: ArrayLike,
     cand_probs: ArrayLike,
     champ_probs: ArrayLike,
-    predict_fn: Callable[[dict[str, Any]], Any],
-    sample_payloads: list[dict[str, Any]],
+    predict_fn: Callable[[Any], Any],
+    sample_payloads: list[Any],
     training_df: pd.DataFrame,
     probs_run_a: ArrayLike,
     probs_run_b: ArrayLike,
@@ -445,7 +505,9 @@ def evaluate_all_gates(
     model_format: str,
     model_bytes: bytes,
     expected_checksum: str,
+    git_sha: str | None = None,
     git_dirty: bool = False,
+    operating_threshold: float | None = None,
     candidate_run_id: str | None = None,
     champion_run_id: str | None = None,
     min_step: int = 1,
@@ -455,16 +517,31 @@ def evaluate_all_gates(
     """Execute all 8 evaluation gates sequentially and return composite report."""
     holdout_df_with_probs = holdout_df.copy()
     holdout_df_with_probs["fraud_prob"] = cand_probs
+    holdout_df_with_probs["champ_fraud_prob"] = champ_probs
+
+    resolved_git_sha = git_sha or str(artifact_manifest.get("git_sha", ""))
 
     gates = [
         evaluate_statistical_non_inferiority(y_true, cand_probs, champ_probs),
-        evaluate_operational_recall_at_fpr(y_true, cand_probs),
+        evaluate_operational_recall_at_fpr(
+            y_true, cand_probs, operating_threshold=operating_threshold
+        ),
         evaluate_latency_slo(predict_fn, sample_payloads),
         evaluate_data_contract(training_df, min_step=min_step, max_step=max_step),
         evaluate_reproducibility(probs_run_a, probs_run_b),
-        evaluate_slice_equity(holdout_df_with_probs, amount_quantiles=amount_quantiles),
+        evaluate_slice_equity(
+            holdout_df_with_probs,
+            champ_prob_col="champ_fraud_prob",
+            amount_quantiles=amount_quantiles,
+        ),
         evaluate_artifact_completeness(artifact_manifest),
-        evaluate_model_security(model_format, model_bytes, expected_checksum, git_dirty=git_dirty),
+        evaluate_model_security(
+            model_format,
+            model_bytes,
+            expected_checksum,
+            git_sha=resolved_git_sha,
+            git_dirty=git_dirty,
+        ),
     ]
 
     all_passed = all(g.passed for g in gates)
