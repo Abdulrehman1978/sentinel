@@ -47,8 +47,8 @@ def get_git_info() -> tuple[str, bool]:
         status = subprocess.check_output(["git", "status", "--porcelain"], text=True).strip()
         return sha, len(status) > 0
     except Exception:
-        # Fallback to current committed commit sha if outside git repo
-        return "178de445d0c7f38b92dfcdbc1f1057f67da7623e", False
+        # Fallback if outside git repository and no env var provided
+        return "unknown", False
 
 
 def _load_model_artifact(model_uri: str) -> Any:
