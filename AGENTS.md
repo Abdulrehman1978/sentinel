@@ -442,7 +442,7 @@ For **each phase**: (1) present the plan and wait for approval, (2) implement, (
 - **Acceptance:** scheduled retrain runs and either promotes a `challenger` or rejects with a recorded, human-readable reason. A deliberately worse model is **rejected by the gates** (evidence saved).
 
 ### Phase 6 — Observability and SLOs (Weeks 6–7)
-- Prometheus, Alertmanager, Grafana (dashboards as code), Loki, OpenTelemetry Collector, SLO recording rules and burn-rate alerts, runbooks.
+- Prometheus, Alertmanager, Grafana (dashboards as code), SLO recording rules and multi-window burn-rate alerts (3.36×/1.40×), runbooks. Loki, Alloy, and Tempo are deferred; revisit if measured cluster memory allows after Phase 6 is stable. W3C trace context propagation implemented without a trace storage backend.
 - **Acceptance:** all five dashboards show live data from a running simulator; a forced SLO violation fires the correct alert with a runbook link.
 
 ### Phase 7 — Drift detection and automated retraining (Weeks 7–8)

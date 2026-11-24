@@ -108,3 +108,15 @@ Upstream Apache Airflow 2.10.5 was confirmed as the latest release in the 2.10.x
 | **Syft (Binary)** | `v1.57.2` (`1a72047fd46c72e0a12ee77e24b23d2316753d08`) | `v1.57.2` | https://github.com/anchore/syft/releases/tag/v1.57.2 | Official Syft binary for generating SPDX JSON Software Bill of Materials (SBOM). |
 | **Trivy (Binary)** | `v0.76.2` (`3f6334d223b52188324af3b9923b4249cd206652`) | `v0.76.2` | https://github.com/aquasecurity/trivy/releases/tag/v0.76.2 | Official Trivy scanner checking container image vulnerabilities against `.trivyignore`. |
 | **Checkov (CLI)** | `3.4.6` (`286946086f105c8edee1d9968823671da17b7242`) | `3.4.6` | https://github.com/bridgecrewio/checkov/releases/tag/3.4.6 | Static analysis CLI for Dockerfiles, compose files, and GitHub Actions workflows. |
+
+## 9. Monitoring & Observability Stack (Phase 6)
+
+> Versions verified against GitHub Releases API on **2026-11-24**.
+
+| Component | Pinned Version | Release Date | Official Source URL | Justification |
+|---|---|---|---|---|
+| **Prometheus** | `v3.16.0` | 2026-11-05 | https://github.com/prometheus/prometheus/releases/tag/v3.16.0 | Core metrics collection and alerting. |
+| **Alertmanager** | `v0.35.0` | 2026-11-09 | https://github.com/prometheus/alertmanager/releases/tag/v0.35.0 | Alert routing, deduplication, and webhook dispatch. |
+| **Grafana** | `v13.3.1` | 2026-11-10 | https://github.com/grafana/grafana/releases/tag/v13.3.1 | Dashboard visualisation, provisioned as code. |
+| **kube-state-metrics** | `v2.20.0` | 2026-08-18 | https://github.com/kubernetes/kube-state-metrics/releases/tag/v2.20.0 | Kubernetes object state metrics. Targets Kubernetes 1.36 (client-go v0.36.3). v2.14.0 is incompatible with our cluster version. |
+| **StatsD Exporter** | `v0.31.0` | 2026-09-02 | https://github.com/prometheus/statsd_exporter/releases/tag/v0.31.0 | Receives Airflow StatsD metrics and translates to Prometheus format. |
