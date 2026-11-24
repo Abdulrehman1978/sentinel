@@ -6,6 +6,20 @@ feature validity anomalies (null / out-of-range), and queue depth.
 
 from prometheus_client import Counter, Gauge, Histogram
 
+# Middleware HTTP Metrics (SLO Foundation)
+HTTP_REQUESTS_TOTAL = Counter(
+    "sentinel_http_requests_total",
+    "Total HTTP requests received by method, route, and status code",
+    ["method", "route", "status_code"],
+)
+
+HTTP_REQUEST_DURATION_SECONDS = Histogram(
+    "sentinel_request_duration_seconds",
+    "End-to-end HTTP request processing duration in seconds",
+    ["method", "route", "status_code"],
+    buckets=(0.005, 0.010, 0.025, 0.050, 0.100, 0.250, 0.500, 1.0, 2.5, 5.0),
+)
+
 # Inferences & Latency
 PREDICTIONS_TOTAL = Counter(
     "sentinel_predictions_total",
