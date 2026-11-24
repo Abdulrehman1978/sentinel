@@ -6,8 +6,11 @@ RFC 7807 problem details, rate limiting, and async bounded prediction logging.
 """
 
 import asyncio
+import contextvars
 import logging
+import re
 import time
+import uuid
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -27,6 +30,8 @@ from pipelines.features.engineering import FEATURE_NAMES
 from .config import Settings, get_settings
 from .logging_queue import AsyncPredictionLogger
 from .metrics import (
+    HTTP_REQUEST_DURATION_SECONDS,
+    HTTP_REQUESTS_TOTAL,
     PREDICTION_LATENCY_SECONDS,
     PREDICTION_SCORE_DISTRIBUTION,
     PREDICTIONS_TOTAL,
@@ -41,8 +46,45 @@ from .schemas import (
     TransactionInput,
 )
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+trace_id_ctx: contextvars.ContextVar[str] = contextvars.ContextVar("trace_id_ctx", default="")
+
+
+class TraceIdFilter(logging.Filter):
+    """Inject active trace_id into log records for structured tracing."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.trace_id = trace_id_ctx.get() or "-"
+        return True
+
+
+TRACEPARENT_REGEX = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$")
+
+
+def parse_or_generate_traceparent(header_val: str | None) -> tuple[str, str, str]:
+    """Parse incoming W3C traceparent header or generate a fresh trace context.
+
+    Returns:
+        (trace_id, parent_id, outgoing_traceparent_header)
+    """
+    if header_val:
+        m = TRACEPARENT_REGEX.match(header_val.strip().lower())
+        if m:
+            trace_id, parent_id, flags = m.groups()
+            if trace_id != "0" * 32 and parent_id != "0" * 16:
+                new_span_id = uuid.uuid4().hex[:16]
+                return trace_id, parent_id, f"00-{trace_id}-{new_span_id}-{flags}"
+
+    fresh_trace_id = uuid.uuid4().hex
+    fresh_span_id = uuid.uuid4().hex[:16]
+    return fresh_trace_id, fresh_span_id, f"00-{fresh_trace_id}-{fresh_span_id}-01"
+
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] [trace_id=%(trace_id)s] %(name)s: %(message)s",
+)
 logger = logging.getLogger("sentinel.inference.api")
+logger.addFilter(TraceIdFilter())
 
 limiter = Limiter(key_func=get_remote_address, default_limits=["200/minute"])
 
@@ -174,6 +216,46 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=504,
                 content=problem.model_dump(),
             )
+
+    # Middleware: W3C Trace Context Propagation & HTTP SLO Metrics
+    # Registered after request_guard_middleware so it executes as outermost HTTP handler
+    @app.middleware("http")
+    async def trace_and_metrics_middleware(request: Request, call_next: Any) -> Response:
+        traceparent_header = request.headers.get("traceparent")
+        trace_id, span_id, outgoing_traceparent = parse_or_generate_traceparent(traceparent_header)
+        token = trace_id_ctx.set(trace_id)
+        request.state.trace_id = trace_id
+
+        start_time = time.perf_counter()
+        status_code = 500
+        try:
+            response: Response = await call_next(request)
+            status_code = response.status_code
+            response.headers["traceparent"] = outgoing_traceparent
+            return response
+        except Exception:
+            status_code = 500
+            raise
+        finally:
+            duration = time.perf_counter() - start_time
+            route = request.url.path
+            method = request.method
+            status_str = str(status_code)
+
+            HTTP_REQUESTS_TOTAL.labels(method=method, route=route, status_code=status_str).inc()
+            HTTP_REQUEST_DURATION_SECONDS.labels(
+                method=method, route=route, status_code=status_str
+            ).observe(duration)
+
+            logger.info(
+                "HTTP %s %s completed status=%s duration=%.4fs trace_id=%s",
+                method,
+                route,
+                status_str,
+                duration,
+                trace_id,
+            )
+            trace_id_ctx.reset(token)
 
     # Routes
     @app.get("/healthz", summary="Liveness probe")
