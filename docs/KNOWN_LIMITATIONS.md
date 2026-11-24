@@ -44,3 +44,30 @@ The following metrics are design targets and must not be presented as measured p
      - The base runtime is `python:3.11-slim` with `build-essential`, `curl`, `pip`, and `wheel` stripped in the runtime stage (`chown -R 10001:10001`).
      - Heavy packages: `xgboost` (125 MB wheel), `scipy` (34 MB), `pyarrow` (53 MB), `pandas` (11 MB), `scikit-learn` (9 MB), and `lightgbm` (3 MB).
      - Full `mlflow` vs `mlflow-skinny`: The serving container utilizes `mlflow-skinny` for tracking and artifact downloading, but the native booster inference requires the core C++ scientific wheels. Stripping XGBoost/LightGBM would break model inference. The 1.61 GB size represents a lean, production-complete ML inference environment, and GHCR layer caching ensures that code-only updates transfer less than 1 MB across deployments.
+
+## 5. Phase 6 Observability Limitations (Added 2026-11-24)
+
+1. **Loki, Alloy, and Tempo deferred (ADR-0020):**
+   - Log aggregation (Loki + Alloy/Promtail) and distributed trace storage (Tempo) are excluded from Phase 6 scope.
+   - Root cause: adding these would push cluster `memory.stat anon` above the ADR-0004 gate of 4.5 GiB.
+   - Mitigation: W3C `traceparent` header propagation is implemented, providing trace correlation IDs in structured JSON logs without a backend.
+   - Revisit at Phase 7 start after measuring headroom with Phase 6 stack running at idle.
+
+2. **cAdvisor TLS — development configuration:**
+   - cAdvisor metrics are scraped via the Kubernetes API server proxy path using the pod's service account CA certificate (`/var/run/secrets/kubernetes.io/serviceaccount/ca.crt`).
+   - This is a valid, non-insecure configuration for a single-node `kind` cluster.
+   - `insecure_skip_verify` is never used.
+
+3. **Fault overlay isolation:**
+   - Availability and latency fault injection patches are stored in `infra/k8s/overlays/fault-*/`.
+   - These overlays are NOT included in the default `infra/k8s/overlays/dev/` kustomization.
+   - Reverting requires `kubectl apply -k infra/k8s/overlays/dev` and an Argo CD sync.
+
+4. **Availability SLI counter (pending PR E):**
+   - The Phase 6 availability alert requires `sentinel_http_requests_total{status_code="..."}` from the middleware layer.
+   - `sentinel_predictions_total{status="error"}` exists but misses 504/429 responses.
+   - Alert rules cannot go live until PR E adds this counter.
+
+5. **Prometheus storage non-persistent across cluster rebuilds:**
+   - `local-path` provisioner is not used (data lives inside Kind node container, deleted on rebuild).
+   - Use a host-mounted directory pre-chowned to UID 65534.
