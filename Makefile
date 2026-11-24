@@ -71,6 +71,10 @@ clean:
 cluster-up:
 	@./scripts/bootstrap_kind.sh
 
+bootstrap:
+	@./scripts/init_k8s_storage.sh
+	@./scripts/seed_champion_model.sh
+
 cluster-down:
 	@kind delete cluster --name sentinel
 

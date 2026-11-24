@@ -1,0 +1,12 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inference-api
+spec:
+  template:
+    spec:
+      containers:
+        - name: inference-api
+          env:
+            - name: SENTINEL_REQUEST_TIMEOUT_SECONDS
+              value: "0.001"

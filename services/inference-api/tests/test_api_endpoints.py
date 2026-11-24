@@ -228,23 +228,31 @@ async def test_model_reload_endpoint(test_app: FastAPI) -> None:
 
 @pytest.mark.asyncio
 async def test_request_timeout_middleware() -> None:
-    """Verify requests exceeding timeout return 504 Gateway Timeout."""
+    """Verify prediction routes exceeding timeout return 504 Gateway Timeout while
+    health probes bypass timeout enforcement.
+    """
     import asyncio
 
     settings = Settings(
-        request_timeout_seconds=0.05,  # 50ms timeout
+        request_timeout_seconds=0.001,  # 1ms strict timeout
     )
     app = create_app(settings)
 
-    # Route that deliberately exceeds timeout
-    @app.get("/slow-operation")
-    async def slow_operation() -> dict[str, str]:
-        await asyncio.sleep(0.15)
+    transport = ASGITransport(app=app)
+    # 1. Health probe must NOT time out even with 1ms timeout setting
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        resp = await client.get("/healthz")
+        assert resp.status_code == 200
+        assert resp.json()["status"] == "ok"
+
+    # 2. Route that deliberately exceeds timeout under /v1/predict
+    @app.get("/v1/predict/slow-test")
+    async def slow_predict_test() -> dict[str, str]:
+        await asyncio.sleep(0.05)
         return {"status": "finished"}
 
-    transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
-        resp = await client.get("/slow-operation")
+        resp = await client.get("/v1/predict/slow-test")
         assert resp.status_code == 504
         problem = resp.json()
         assert problem["title"] == "Request Timeout"

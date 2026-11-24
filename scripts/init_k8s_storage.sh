@@ -29,7 +29,10 @@ kubectl port-forward -n sentinel-data svc/minio 9000:9000 >/dev/null 2>&1 &
 PF_PID=$!
 sleep 2
 
-MLFLOW_S3_ENDPOINT_URL="http://localhost:9000" AWS_ACCESS_KEY_ID="minioadmin" AWS_SECRET_ACCESS_KEY="minioadmin_password" .venv/bin/python scripts/init_storage.py
+S3_USER="${AWS_ACCESS_KEY_ID:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' 2>/dev/null | base64 -d || echo "minioadmin")}"
+S3_PASS="${AWS_SECRET_ACCESS_KEY:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' 2>/dev/null | base64 -d || echo "minioadmin_password")}"
+
+MLFLOW_S3_ENDPOINT_URL="http://localhost:9000" AWS_ACCESS_KEY_ID="$S3_USER" AWS_SECRET_ACCESS_KEY="$S3_PASS" .venv/bin/python scripts/init_storage.py
 
 kill $PF_PID 2>/dev/null || true
 log_pass "S3 buckets initialized."

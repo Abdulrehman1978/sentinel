@@ -195,6 +195,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 content=problem.model_dump(),
             )
 
+        # Timeout guard applies strictly to prediction routes (/v1/predict, /v1/predict:batch).
+        # Health probes (/healthz, /readyz) and /metrics must never time out or restart pods.
+        if not request.url.path.startswith("/v1/predict"):
+            bypass_response: Response = await call_next(request)
+            return bypass_response
+
         try:
             response: Response = await asyncio.wait_for(
                 call_next(request),

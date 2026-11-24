@@ -68,9 +68,15 @@ spec:
             - name: SENTINEL_MLFLOW_S3_ENDPOINT_URL
               value: "http://minio.sentinel-data.svc.cluster.local:9000"
             - name: SENTINEL_AWS_ACCESS_KEY_ID
-              value: "minioadmin"
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_ACCESS_KEY_ID
             - name: SENTINEL_AWS_SECRET_ACCESS_KEY
-              value: "minioadmin_password"
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
             - name: SENTINEL_MODEL_NAME
               value: "sentinel-fraud-model"
             - name: SENTINEL_MODEL_ALIAS
@@ -88,9 +94,15 @@ spec:
                   name: database-credentials
                   key: SENTINEL_ASYNC_DATABASE_URL
             - name: AWS_ACCESS_KEY_ID
-              value: "minioadmin"
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_ACCESS_KEY_ID
             - name: AWS_SECRET_ACCESS_KEY
-              value: "minioadmin_password"
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
             - name: MLFLOW_S3_ENDPOINT_URL
               value: "http://minio.sentinel-data.svc.cluster.local:9000"
           lifecycle:

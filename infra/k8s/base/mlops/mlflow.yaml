@@ -74,9 +74,15 @@ spec:
                   name: database-credentials
                   key: BACKEND_STORE_URI
             - name: AWS_ACCESS_KEY_ID
-              value: "minioadmin"
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_ACCESS_KEY_ID
             - name: AWS_SECRET_ACCESS_KEY
-              value: "minioadmin_password"
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
             - name: MLFLOW_S3_ENDPOINT_URL
               value: "http://minio.sentinel-data.svc.cluster.local:9000"
             - name: MLFLOW_SERVER_ENABLE_JOB_EXECUTION
