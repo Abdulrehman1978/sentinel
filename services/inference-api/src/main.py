@@ -7,6 +7,7 @@ RFC 7807 problem details, rate limiting, and async bounded prediction logging.
 
 import asyncio
 import contextvars
+import json
 import logging
 import re
 import time
@@ -238,7 +239,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise
         finally:
             duration = time.perf_counter() - start_time
-            route = request.url.path
+
+            # Use matched route template to avoid metric cardinality explosion on arbitrary paths
+            route_obj = request.scope.get("route")
+            if route_obj and hasattr(route_obj, "path"):
+                route = route_obj.path
+            else:
+                route = "unmatched"
+
             method = request.method
             status_str = str(status_code)
 
@@ -247,14 +255,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 method=method, route=route, status_code=status_str
             ).observe(duration)
 
-            logger.info(
-                "HTTP %s %s completed status=%s duration=%.4fs trace_id=%s",
-                method,
-                route,
-                status_str,
-                duration,
-                trace_id,
-            )
+            log_entry = {
+                "event": "http_request",
+                "method": method,
+                "route": route,
+                "status_code": status_code,
+                "duration_s": round(duration, 6),
+                "trace_id": trace_id,
+            }
+            logger.info(json.dumps(log_entry))
             trace_id_ctx.reset(token)
 
     # Routes
