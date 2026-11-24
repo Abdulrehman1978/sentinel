@@ -171,6 +171,7 @@ jobs:
           OWNER=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')
           echo "IMAGE_NAME=ghcr.io/${OWNER}/sentinel-inference-api" >> $GITHUB_ENV
           echo "TRAINING_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-training" >> $GITHUB_ENV
+          echo "ALERT_LOGGER_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-alert-logger" >> $GITHUB_ENV
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -204,12 +205,23 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build alert logger container image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/alert-logger/Dockerfile
+          load: true
+          tags: ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Scan container images with Trivy (pinned v0.76.2)
         run: |
           curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.76.2
           trivy --version
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.IMAGE_NAME }}:${{ github.sha }}
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
 
       - name: Generate SPDX SBOM with Syft (pinned v1.57.2)
         run: |
@@ -217,6 +229,7 @@ jobs:
           syft version
           syft ${{ env.IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-inference-api-sbom.spdx.json
           syft ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-training-sbom.spdx.json
+          syft ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-alert-logger-sbom.spdx.json
 
       - name: Upload SPDX SBOM Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -225,22 +238,24 @@ jobs:
           path: |
             sentinel-inference-api-sbom.spdx.json
             sentinel-training-sbom.spdx.json
+            sentinel-alert-logger-sbom.spdx.json
 
-      - name: Container Smoke Test (Liveness Probe)
+      - name: Container Smoke Test (Liveness Probes)
         run: |
+          # 1. Inference API Smoke Test
           docker run -d --name smoke-test -p 8000:8000 ${{ env.IMAGE_NAME }}:${{ github.sha }}
           passed=0
           for i in {1..30}; do
             if curl -s -f http://localhost:8000/healthz; then
-              echo "Liveness probe passed on attempt $i!"
+              echo "Inference API liveness probe passed on attempt $i!"
               passed=1
               break
             fi
-            echo "Waiting for liveness probe... (attempt $i/30)"
+            echo "Waiting for inference API liveness probe... (attempt $i/30)"
             sleep 1
           done
           if [ $passed -ne 1 ]; then
-            echo "Liveness check failed after 30 seconds!"
+            echo "Inference API liveness check failed after 30 seconds!"
             docker logs smoke-test
             docker stop smoke-test || true
             docker rm smoke-test || true
@@ -249,15 +264,40 @@ jobs:
           docker stop smoke-test
           docker rm smoke-test
 
+          # 2. Alert Logger Smoke Test
+          docker run -d --name alert-logger-smoke -p 8080:8080 ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          logger_passed=0
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8080/healthz; then
+              echo "Alert logger liveness probe passed on attempt $i!"
+              logger_passed=1
+              break
+            fi
+            echo "Waiting for alert logger probe... (attempt $i/30)"
+            sleep 1
+          done
+          if [ $logger_passed -ne 1 ]; then
+            echo "Alert logger liveness check failed after 30 seconds!"
+            docker logs alert-logger-smoke
+            docker stop alert-logger-smoke || true
+            docker rm alert-logger-smoke || true
+            exit 1
+          fi
+          docker stop alert-logger-smoke
+          docker rm alert-logger-smoke
+
       - name: Push immutable images to GHCR
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.IMAGE_NAME }}:${SHORT_SHA}
           docker tag ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAINING_IMAGE_NAME }}:${SHORT_SHA}
+          docker tag ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${SHORT_SHA}
           docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.IMAGE_NAME }}:${SHORT_SHA}
           docker push ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.TRAINING_IMAGE_NAME }}:${SHORT_SHA}
+          docker push ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          docker push ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${SHORT_SHA}
 
   gitops-tag-bump:
     name: GitOps Dev Overlay Tag Bump
