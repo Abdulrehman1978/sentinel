@@ -11,7 +11,7 @@ from airflow import DAG
 from airflow.providers.cncf.kubernetes.operators.pod import KubernetesPodOperator
 from kubernetes.client import models as k8s
 
-DEFAULT_TRAINING_IMAGE = "ghcr.io/abdulrehman1978/sentinel-training:b5a9897"
+DEFAULT_TRAINING_IMAGE = "ghcr.io/abdulrehman1978/sentinel-training:d547f86"
 TRAINING_IMAGE = os.environ.get("SENTINEL_TRAINING_IMAGE", DEFAULT_TRAINING_IMAGE)
 
 default_args = {
