@@ -39,6 +39,7 @@ CVE-2026-119374
 CVE-2026-119379
 
 # openssl / libssl3t64 (QUIC memory leak in passive library)
+CVE-2026-107494
 CVE-2026-124709
 
 # systemd passive libraries
