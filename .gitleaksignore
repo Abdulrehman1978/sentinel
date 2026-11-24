@@ -1,3 +1,0 @@
-# Gitleaks ignore list
-# Finding on feat/monitoring-manifests branch (superseded and rotated in PR #33):
-4ecf884ab10c042403117b1a9f956347c62ba608:infra/k8s/base/monitoring/prometheus.yaml:jwt:44

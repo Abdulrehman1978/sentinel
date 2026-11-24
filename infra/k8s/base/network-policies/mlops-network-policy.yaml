@@ -93,3 +93,14 @@ spec:
           port: 443
         - protocol: TCP
           port: 6443
+    # 5. Allow egress to StatsD Exporter in sentinel-monitoring for Airflow metrics
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: statsd-exporter
+      ports:
+        - protocol: UDP
+          port: 8125

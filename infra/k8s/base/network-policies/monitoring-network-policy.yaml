@@ -1,0 +1,266 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: monitoring-default-deny
+  namespace: sentinel-monitoring
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: prometheus-policy
+  namespace: sentinel-monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # 1. Allow Grafana to query Prometheus on port 9090
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: grafana
+      ports:
+        - protocol: TCP
+          port: 9090
+    # 2. Allow operator port-forwarding to Prometheus
+    - ports:
+        - protocol: TCP
+          port: 9090
+  egress:
+    # 1. Scrape inference-api in sentinel-serving
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-serving
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: inference-api
+      ports:
+        - protocol: TCP
+          port: 8000
+    # 2. Scrape MinIO cluster metrics in sentinel-data
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-data
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: minio
+      ports:
+        - protocol: TCP
+          port: 9000
+    # 3. Scrape local monitoring targets (alert-logger, ksm, statsd-exporter, self)
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alert-logger
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kube-state-metrics
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: statsd-exporter
+      ports:
+        - protocol: TCP
+          port: 9102
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9090
+    # 4. Forward alerts to Alertmanager
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+      ports:
+        - protocol: TCP
+          port: 9093
+    # 5. Scrape Argo CD metrics (controller: 8082, server: 8083, repo-server: 8084)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: argocd
+      ports:
+        - protocol: TCP
+          port: 8082
+        - protocol: TCP
+          port: 8083
+        - protocol: TCP
+          port: 8084
+    # 6. Scrape cAdvisor via Kubernetes API Server and API service discovery
+    - ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 6443
+        - protocol: TCP
+          port: 10250
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alertmanager-policy
+  namespace: sentinel-monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow Prometheus to push alerts
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9093
+    # Allow operator port-forwarding
+    - ports:
+        - protocol: TCP
+          port: 9093
+  egress:
+    # Deliver webhooks to alert-logger
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alert-logger
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: alert-logger-policy
+  namespace: sentinel-monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: alert-logger
+  policyTypes:
+    - Ingress
+  ingress:
+    # Allow webhooks from Alertmanager and scrape from Prometheus
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Allow operator port-forwarding
+    - ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kube-state-metrics-policy
+  namespace: sentinel-monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    # Query Kubernetes API server for object states
+    - ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 6443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: statsd-exporter-policy
+  namespace: sentinel-monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: statsd-exporter
+  policyTypes:
+    - Ingress
+  ingress:
+    # Allow StatsD UDP metrics from Airflow in sentinel-mlops
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-mlops
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: airflow
+      ports:
+        - protocol: UDP
+          port: 8125
+    # Allow Prometheus metrics scraping
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9102
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: grafana-policy
+  namespace: sentinel-monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Port 3000 for operator access (port-forward)
+    - ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    # Query Prometheus
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 9090
