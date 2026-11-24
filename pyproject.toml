@@ -106,10 +106,10 @@ show_missing = true
 [tool.pytest.ini_options]
 minversion = "8.0"
 addopts = "-ra -q --strict-markers"
-testpaths = ["tests", "services/inference-api/tests"]
+testpaths = ["tests", "services/inference-api/tests", "services/alert-logger/tests"]
 python_files = ["test_*.py"]
 asyncio_default_fixture_loop_scope = "function"
-pythonpath = [".", "services/inference-api"]
+pythonpath = [".", "services/inference-api", "services/alert-logger"]
 
 [dependency-groups]
 dev = [
