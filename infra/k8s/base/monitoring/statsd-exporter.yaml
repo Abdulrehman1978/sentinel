@@ -1,0 +1,115 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: statsd-exporter-config
+  namespace: sentinel-monitoring
+data:
+  statsd.mapping.yml: |
+    mappings:
+      - match: "airflow.dag.*.*.duration"
+        name: "airflow_dag_run_duration_seconds"
+        labels:
+          dag_id: "$1"
+          state: "$2"
+      - match: "airflow.ti.finish.*.*.*"
+        name: "airflow_task_instance_finish_total"
+        labels:
+          dag_id: "$1"
+          task_id: "$2"
+          state: "$3"
+      - match: "airflow.dag_processing.last_duration.*"
+        name: "airflow_dag_processing_duration_seconds"
+        labels:
+          dag_file: "$1"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: statsd-exporter
+  namespace: sentinel-monitoring
+  labels:
+    app.kubernetes.io/name: statsd-exporter
+    app.kubernetes.io/part-of: sentinel
+spec:
+  ports:
+    - name: metrics
+      port: 9102
+      targetPort: 9102
+      protocol: TCP
+    - name: statsd
+      port: 8125
+      targetPort: 8125
+      protocol: UDP
+  selector:
+    app.kubernetes.io/name: statsd-exporter
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: statsd-exporter
+  namespace: sentinel-monitoring
+  labels:
+    app.kubernetes.io/name: statsd-exporter
+    app.kubernetes.io/part-of: sentinel
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: statsd-exporter
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: statsd-exporter
+        app.kubernetes.io/part-of: sentinel
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: statsd-exporter
+          image: prom/statsd-exporter:v0.31.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--statsd.mapping-config=/etc/statsd-exporter/statsd.mapping.yml"
+          ports:
+            - containerPort: 9102
+              name: metrics
+            - containerPort: 8125
+              name: statsd
+              protocol: UDP
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/statsd-exporter
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: 9102
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: 9102
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: config
+          configMap:
+            name: statsd-exporter-config

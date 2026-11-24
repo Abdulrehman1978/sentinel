@@ -21,3 +21,5 @@ nodes:
         containerPath: /data/postgres
       - hostPath: /home/abdulrehman/.sentinel/kind-data/minio
         containerPath: /data/minio
+      - hostPath: /home/abdulrehman/.sentinel/kind-data/prometheus
+        containerPath: /prometheus-data
