@@ -33,6 +33,34 @@ The 5-minute short-window confirmation prevents false positives from brief traff
 
 ---
 
+## Fault test calibration & injection procedure
+
+> [!IMPORTANT]
+> The timeout fault test is used to deliberately fire this alert during Phase 6 acceptance.
+> The fault lowers `SENTINEL_REQUEST_TIMEOUT_SECONDS` to `0.001` (1 ms), causing in-flight requests
+> to terminate with 504 Gateway Timeout at the middleware layer.
+>
+> **Calibrated values:**
+> - Injected fault: `SENTINEL_REQUEST_TIMEOUT_SECONDS=0.001` (1 ms)
+> - Load RPS: `10` RPS
+> - Injected error rate: 100% (504 status codes captured by middleware counter)
+
+**To apply the availability fault:**
+```bash
+# Apply timeout fault overlay
+kubectl apply -k infra/k8s/overlays/fault-availability
+kubectl rollout status deployment/inference-api -n sentinel-serving
+```
+
+**To revert:**
+```bash
+# Revert to standard dev overlay
+kubectl apply -k infra/k8s/overlays/dev
+kubectl rollout status deployment/inference-api -n sentinel-serving
+```
+
+---
+
 ## Immediate response (< 5 minutes)
 
 1. **Check the Grafana dashboard** → Inference API → Availability panel. Confirm the error

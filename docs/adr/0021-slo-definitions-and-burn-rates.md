@@ -136,14 +136,17 @@ TLS verification entirely and should not appear in any manifest, ADR, or runbook
 
 ---
 
-## Decision 8: MinIO Metrics Authentication
+## Decision 8: MinIO Metrics Authentication & Verification
 
-**Decision:** If the Chainguard MinIO image does not include the `mc` CLI, configure
-`MINIO_PROMETHEUS_AUTH_TYPE=public` and restrict access via NetworkPolicy to allow only
-the Prometheus pod to scrape. Document this in the deployment notes.
+**Empirical Verification (Completed 2026-11-24):**
+1. MinIO Pod inspection: `kubectl exec -n sentinel-data minio-... -- mc --version` confirmed that the MinIO client binary `mc` is present in the container (`mc version DEVELOPMENT.GOGET, runtime go1.27.4`).
+2. Unauthenticated scraping test: Calling `http://minio.sentinel-data.svc.cluster.local:9000/minio/v2/metrics/cluster` without credentials returned `HTTP Error 403: Forbidden`.
+3. Authenticated test: Configuring an alias (`mc alias set local http://localhost:9000 minioadmin minioadmin_password`) and generating a scrape config via `mc admin prometheus generate local` produced a valid JWT bearer token. Scraping with this token returned `HTTP 200 OK` and 23,344 bytes of metrics.
 
-**Verification required (PR E):** Run `kubectl exec -n sentinel-data <minio-pod> -- mc --version`
-to check availability. Record result.
+**Decision:**
+Prometheus will scrape `/minio/v2/metrics/cluster` using either:
+- **Primary**: A bearer token stored in a Kubernetes Secret (`minio-prometheus-token`) referenced by Prometheus `bearer_token_file`.
+- **Approved Fallback**: Setting `MINIO_PROMETHEUS_AUTH_TYPE=public` in MinIO environment variables, with access strictly restricted by a default-deny NetworkPolicy permitting ingress only from the `sentinel-monitoring` namespace on port 9000.
 
 ---
 

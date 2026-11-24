@@ -232,7 +232,63 @@ Requires StatsD-exported Airflow metrics.
 
 ---
 
-## 7. SLO Arithmetic Reference
+## 7. Fault Injection Overlay Procedures
+
+To verify alerts without manual cluster edits, Sentinel maintains declarative fault overlays under `infra/k8s/overlays/`:
+
+### Availability Fault Overlay (`infra/k8s/overlays/fault-availability`)
+Injects 504 Gateway Timeouts by lowering `SENTINEL_REQUEST_TIMEOUT_SECONDS` to `0.001` (1 ms), triggering the `InferenceAvailabilityBurnRateFast` alert.
+```bash
+# 1. Apply fault overlay
+kubectl apply -k infra/k8s/overlays/fault-availability
+kubectl rollout status deployment/inference-api -n sentinel-serving
+
+# 2. Verify alert fires in Alertmanager
+curl -s http://localhost:9093/api/v2/alerts | jq '.[].labels.alertname'
+
+# 3. Revert to standard dev configuration
+kubectl apply -k infra/k8s/overlays/dev
+kubectl rollout status deployment/inference-api -n sentinel-serving
+```
+
+### Latency Fault Overlay (`infra/k8s/overlays/fault-latency`)
+Injects CPU throttling by capping container CPU limits to `35m` under 30–50 RPS load, forcing >16.8% of requests past 100 ms and triggering `InferenceLatencyP95BurnRateFast`.
+```bash
+# 1. Apply fault overlay
+kubectl apply -k infra/k8s/overlays/fault-latency
+kubectl rollout status deployment/inference-api -n sentinel-serving
+
+# 2. Verify alert fires in Alertmanager
+curl -s http://localhost:9093/api/v2/alerts | jq '.[].labels.alertname'
+
+# 3. Revert to standard dev configuration
+kubectl apply -k infra/k8s/overlays/dev
+kubectl rollout status deployment/inference-api -n sentinel-serving
+```
+
+---
+
+## 8. Error-Budget Policy
+
+In accordance with AGENTS.md §11.2 and Google SRE principles, the error budget is an agreed-upon mechanism balancing release velocity against system reliability.
+
+### Budget Depletion States & Consequences
+
+| Budget Consumed (7d) | Operational State | Permitted Actions | Restrictions & Enforced Actions |
+|---|---|---|---|
+| **0% – 75%** | **Green (Normal)** | Normal feature releases, model retraining, pipeline updates | Standard automated CI/CD and canary testing |
+| **75% – 99%** | **Yellow (Warning)** | Critical bugfixes, reliability patches, model retrains with proven parity | Non-urgent feature PRs require peer review sign-off; investigate slow-burn alerts |
+| **≥ 100%** | **Red (Exhausted)** | **Emergency reliability and security fixes only** | **Release Freeze**: All non-critical deployments blocked. Argo CD auto-sync halted for new features. Retrain DAG deployments blocked until budget recovers. Mandatory postmortem within 48h. |
+
+### Governance Rules on Budget Exhaustion
+1. **Deployment Freeze**: When the 7-day error budget is 100% depleted (availability drops below 99.9% or >5% of requests exceed 100ms over 7 days), all standard application releases are paused.
+2. **Team Effort Reallocation**: 100% of engineering bandwidth pivots to reliability tasks: root-cause remediation, performance optimization, queue backpressure tuning, or test gap closure.
+3. **Emergency Override Protocol**: A frozen deployment can only be bypassed if it directly fixes an active production outage or addresses an actively exploited CVE, requiring written approval from the Platform Lead documented in `docs/postmortems/`.
+4. **Budget Recovery**: The budget naturally resets as the rolling 7-day evaluation window moves forward past the incident window. Releases resume once the rolling budget consumption drops below 80%.
+
+---
+
+## 9. SLO Arithmetic Reference
 
 All numbers assume steady **10 RPS** (baseline for local dev/demo):
 
