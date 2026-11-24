@@ -16,10 +16,20 @@ kubectl rollout status deployment/postgres -n sentinel-data --timeout=120s
 
 PG_POD=$(kubectl get pod -n sentinel-data -l app.kubernetes.io/name=postgres -o jsonpath='{.items[0].metadata.name}')
 
-log_info "Ensuring 'mlflow' database exists in PostgreSQL..."
+log_info "Ensuring 'mlflow' and 'sentinel_airflow' databases exist in PostgreSQL..."
 kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -tc "SELECT 1 FROM pg_database WHERE datname = 'mlflow'" | grep -q 1 || \
 kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c "CREATE DATABASE mlflow;"
-log_pass "'mlflow' database is initialized."
+
+AIRFLOW_CONN=$(kubectl get secret airflow-credentials -n sentinel-mlops -o jsonpath='{.data.AIRFLOW__DATABASE__SQL_ALCHEMY_CONN}' 2>/dev/null | base64 -d || true)
+if [ -n "$AIRFLOW_CONN" ]; then
+    AIRFLOW_PW=$(echo "$AIRFLOW_CONN" | sed -E 's/.*:\/\/airflow_user:([^@]+)@.*/\1/')
+    kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -tc "SELECT 1 FROM pg_roles WHERE rolname = 'airflow_user'" | grep -q 1 || \
+    kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c "CREATE ROLE airflow_user WITH LOGIN PASSWORD '$AIRFLOW_PW';"
+    kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -tc "SELECT 1 FROM pg_database WHERE datname = 'sentinel_airflow'" | grep -q 1 || \
+    kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c "CREATE DATABASE sentinel_airflow OWNER airflow_user;"
+    kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c "GRANT ALL PRIVILEGES ON DATABASE sentinel_airflow TO airflow_user;"
+fi
+log_pass "'mlflow' and 'sentinel_airflow' databases are initialized."
 
 log_info "Waiting for minio deployment in sentinel-data to be Ready..."
 kubectl rollout status deployment/minio -n sentinel-data --timeout=120s
