@@ -401,11 +401,17 @@ spec:
             - name: d-data-storage
               mountPath: /var/lib/grafana/dashboards/sentinel-data-storage.json
               subPath: sentinel-data-storage.json
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            failureThreshold: 60
+            periodSeconds: 5
           livenessProbe:
             httpGet:
               path: /api/health
               port: 3000
-            initialDelaySeconds: 15
+            initialDelaySeconds: 30
             periodSeconds: 20
           readinessProbe:
             httpGet:

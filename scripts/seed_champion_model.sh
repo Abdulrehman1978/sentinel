@@ -33,6 +33,6 @@ export AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-$(kubectl get secret s3-c
 export PYTHONPATH="."
 
 log_info "Training models and registering champion model in MLflow..."
-.venv/bin/python pipelines/training/train.py --data-path data/raw/paysim.csv --register-champion
+uv run python pipelines/training/train.py --data-path data/raw/paysim.csv --register-champion
 
 log_pass "Champion model successfully trained, logged, and registered!"
