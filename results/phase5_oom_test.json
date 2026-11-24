@@ -1,13 +1,13 @@
 {
   "metadata": {
-    "timestamp": "2026-11-23T07:02:18+00:00",
+    "timestamp": "2026-11-24T06:45:10+00:00",
     "mode": "oom_test",
     "workload": "synthetic_memory_allocator",
     "git_sha": "d547f86fe1c037d45a7237532154fc58b916d559",
-    "pod_name": "retrain-candidate-pod-ew8bomx9",
+    "pod_name": "retrain-candidate-pod-fbg26euf",
     "namespace": "sentinel-mlops",
-    "container_id": "containerd://9ee42f2508a548133dc4ba7e0cdcf1cd7637ba938b63f4d0bda47b6d27c4e822",
-    "image_id": "docker.io/library/import-2026-11-23@sha256:b0ca9795f18e0406a96ba97c971d25f95b6c9b9ed17423bd55ab09dd9faeb4a5",
+    "container_id": "containerd://a9044d6ae3c56b61f8ab1a593807741e0a4e509c19cd1100aa3f47de14610d1a",
+    "image_id": "ghcr.io/abdulrehman1978/sentinel-training:d547f86@sha256:a4e1171f0582aed090dc5864194f79e1095241c609bccc1bff954f4db2a752ef",
     "raw_describe_file": "results/phase5_oom_describe.txt"
   },
   "cgroup_isolation": {
@@ -15,8 +15,8 @@
     "memory_limit": "256Mi",
     "termination_reason": "OOMKilled",
     "exit_code": 137,
-    "started": "2026-11-23T07:02:06+00:00",
-    "finished": "2026-11-23T07:02:18+00:00",
+    "started": "2026-11-24T06:44:58+00:00",
+    "finished": "2026-11-24T06:45:10+00:00",
     "cgroup_enforced": true,
     "airflow_scheduler_isolated": true,
     "airflow_scheduler_restarts": 0,

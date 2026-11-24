@@ -1,33 +1,33 @@
 {
   "metadata": {
-    "timestamp": "2026-11-23T07:00:07.501748+00:00",
+    "timestamp": "2026-11-24T06:40:56.693501+00:00",
     "mode": "passing",
-    "candidate_run_id": "d37db9b8eca844fe863e6b43c7363b4a",
+    "candidate_run_id": "a18a9dff51234b1fa99cbe8cad67e1c1",
     "champion_version": "1",
     "git_sha": "d547f86fe1c037d45a7237532154fc58b916d559",
     "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
     "candidate_checksum": "dbbf2fba2bc467c8075a2aef10c523425b02bf8b9bc2f033c975b3c81b6f8711",
-    "checksum_storage_source": "mlflow_run_tag:sentinel.booster_sha256 (run_id=d37db9b8eca844fe863e6b43c7363b4a)",
-    "training_container_image": "ghcr.io/abdulrehman1978/sentinel-training:d547f86"
+    "checksum_storage_source": "mlflow_run_tag:sentinel.booster_sha256 (run_id=a18a9dff51234b1fa99cbe8cad67e1c1)",
+    "training_container_image": "sentinel-training:latest"
   },
   "gates_evaluation": {
     "all_passed": true,
     "challenger_promoted": true,
     "champion_preserved": true,
     "reproducibility_overhead_measurement": {
-      "primary_training_duration_seconds": 41.402,
-      "verification_retrain_duration_seconds": 36.28,
-      "total_training_duration_seconds": 77.682,
-      "reproducibility_check_overhead_ratio": 0.876
+      "primary_training_duration_seconds": 36.632,
+      "verification_retrain_duration_seconds": 32.493,
+      "total_training_duration_seconds": 69.124,
+      "reproducibility_check_overhead_ratio": 0.887
     },
     "gates": [
       {
         "gate_number": 1,
         "gate_name": "Statistical Non-Inferiority",
         "passed": true,
-        "observed_value": "-0.0030",
+        "observed_value": "-0.0068",
         "threshold": "-0.01",
-        "details": "Candidate PR-AUC: 0.9879, Champion PR-AUC: 0.9882, Observed Delta: -0.0003, 95% CI Lower Bound: -0.0030 (Required: >= -0.010)"
+        "details": "Candidate PR-AUC: 0.9852, Champion PR-AUC: 0.9882, Observed Delta: -0.0030, 95% CI Lower Bound: -0.0068 (Required: >= -0.010)"
       },
       {
         "gate_number": 2,
@@ -41,9 +41,9 @@
         "gate_number": 3,
         "gate_name": "Single-Request Latency SLO (In-Pod Benchmark)",
         "passed": true,
-        "observed_value": "1.05",
+        "observed_value": "0.72",
         "threshold": "100.0",
-        "details": "P50: 0.73 ms, P95: 1.05 ms, P99: 1.61 ms over 500 single-row requests in training pod cgroup (AMD64 Linux, CPU limit: 1000m, memory limit: 3072Mi). Evaluates in-pod booster inference latency distinct from serving API overhead (P95 SLO <= 100.0 ms)"
+        "details": "P50: 0.63 ms, P95: 0.72 ms, P99: 1.18 ms over 500 single-row requests in training pod cgroup (AMD64 Linux, CPU limit: 1000m, memory limit: 3072Mi). Evaluates in-pod booster inference latency distinct from serving API overhead (P95 SLO <= 100.0 ms)"
       },
       {
         "gate_number": 4,
@@ -65,9 +65,9 @@
         "gate_number": 6,
         "gate_name": "Slice Performance Equity",
         "passed": true,
-        "observed_value": "{'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9726, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9918, 'amount_band=low': 0.9828, 'amount_band=mid': 0.9632, 'amount_band=high': 0.9931}",
+        "observed_value": "{'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9677, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9897, 'amount_band=low': 0.9816, 'amount_band=mid': 0.9554, 'amount_band=high': 0.9905}",
         "threshold": "{'floor': 0.7, 'max_degradation': 0.05}",
-        "details": "Slice results: {'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9726, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9918, 'amount_band=low': 0.9828, 'amount_band=mid': 0.9632, 'amount_band=high': 0.9931}. Violations: None"
+        "details": "Slice results: {'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9677, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9897, 'amount_band=low': 0.9816, 'amount_band=mid': 0.9554, 'amount_band=high': 0.9905}. Violations: None"
       },
       {
         "gate_number": 7,
@@ -82,7 +82,7 @@
         "gate_name": "Model Format & Security",
         "passed": true,
         "observed_value": "{'format': 'lightgbm_text', 'checksum': 'dbbf2fba2bc467c8075a2aef10c523425b02bf8b9bc2f033c975b3c81b6f8711', 'git_sha': 'd547f86fe1c037d45a7237532154fc58b916d559', 'git_dirty': False}",
-        "threshold": "{'allowed_formats': ['lightgbm_text', 'lightgbm_binary', 'xgboost_ubj', 'xgboost_json'], 'git_dirty': False, 'valid_git_sha': True}",
+        "threshold": "{'allowed_formats': ['lightgbm_binary', 'xgboost_ubj', 'lightgbm_text', 'xgboost_json'], 'git_dirty': False, 'valid_git_sha': True}",
         "details": "Security check passed: Native format, valid checksum, clean git SHA."
       }
     ]

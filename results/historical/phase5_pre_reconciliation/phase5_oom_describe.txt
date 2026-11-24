@@ -1,0 +1,91 @@
+Name:             retrain-candidate-pod-ew8bomx9
+Namespace:        sentinel-mlops
+Priority:         0
+Service Account:  airflow
+Node:             sentinel-control-plane/172.18.0.2
+Start Time:       Mon, 23 Nov 2026 07:02:05 +0000
+Labels:           airflow_kpo_in_cluster=True
+                  airflow_version=2.10.5
+                  already_checked=True
+                  app.kubernetes.io/name=sentinel-training
+                  app.kubernetes.io/part-of=sentinel
+                  dag_id=continuous_retraining_and_gating
+                  kubernetes_pod_operator=True
+                  run_id=manual__2026-11-23T0702030000-4d06250ea
+                  task_id=retrain_and_evaluate_candidate
+                  try_number=1
+Annotations:      cni.projectcalico.org/containerID: 472049ba5b310a2f2af57fb7f8f5c197b67e015b179a5655b56e7f052169dbdc
+                  cni.projectcalico.org/podIP: 
+                  cni.projectcalico.org/podIPs: 
+Status:           Failed
+SeccompProfile:   RuntimeDefault
+IP:               192.168.220.120
+IPs:
+  IP:  192.168.220.120
+Containers:
+  base:
+    Container ID:  containerd://9ee42f2508a548133dc4ba7e0cdcf1cd7637ba938b63f4d0bda47b6d27c4e822
+    Image:         sentinel-training:latest
+    Image ID:      docker.io/library/import-2026-11-23@sha256:b0ca9795f18e0406a96ba97c971d25f95b6c9b9ed17423bd55ab09dd9faeb4a5
+    Port:          <none>
+    Host Port:     <none>
+    Command:
+      python3
+      -m
+      pipelines.training.retrain_and_gate
+    Args:
+      --mode
+      oom_test
+      --data-path
+      s3://sentinel-dvc/data/paysim.csv
+      --output-dir
+      /app/results
+      --git-sha
+      4491fab4bab5b7ef168057433db681182fbdcff3
+      --register-challenger
+    State:          Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+      Started:      Mon, 23 Nov 2026 07:02:06 +0000
+      Finished:     Mon, 23 Nov 2026 07:02:18 +0000
+    Ready:          False
+    Restart Count:  0
+    Limits:
+      cpu:     1
+      memory:  256Mi
+    Requests:
+      cpu:     250m
+      memory:  128Mi
+    Environment:
+      MLFLOW_TRACKING_URI:     http://mlflow.sentinel-mlops.svc.cluster.local:5000
+      MLFLOW_S3_ENDPOINT_URL:  http://minio.sentinel-data.svc.cluster.local:9000
+      AWS_ACCESS_KEY_ID:       minioadmin
+      AWS_SECRET_ACCESS_KEY:   minioadmin_password
+      GIT_COMMIT_SHA:          4491fab4bab5b7ef168057433db681182fbdcff3
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-zgqrf (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   False 
+  Initialized                 True 
+  Ready                       False 
+  ContainersReady             False 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-zgqrf:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+    ConfigMapName:           kube-root-ca.crt
+    Optional:                false
+    DownwardAPI:             true
+QoS Class:                   Burstable
+Node-Selectors:              <none>
+Tolerations:                 node.kubernetes.io/not-ready:NoExecute op=Exists for 300s
+                             node.kubernetes.io/unreachable:NoExecute op=Exists for 300s
+Events:
+  Type    Reason     Age   From               Message
+  ----    ------     ----  ----               -------
+  Normal  Scheduled  33s   default-scheduler  Successfully assigned sentinel-mlops/retrain-candidate-pod-ew8bomx9 to sentinel-control-plane
+  Normal  Pulled     33s   kubelet            spec.containers{base}: Container image "sentinel-training:latest" already present on machine and can be accessed by the pod
+  Normal  Created    33s   kubelet            spec.containers{base}: Container created
+  Normal  Started    33s   kubelet            spec.containers{base}: Container started

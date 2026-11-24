@@ -1,0 +1,90 @@
+{
+  "metadata": {
+    "timestamp": "2026-11-23T06:54:51.320807+00:00",
+    "mode": "rejected_inferior",
+    "candidate_run_id": "ce8da47ac9634319b01a891f46dc07d8",
+    "champion_version": "1",
+    "git_sha": "d547f86fe1c037d45a7237532154fc58b916d559",
+    "holdout_hash": "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f",
+    "candidate_checksum": "8f76166880b75a6418d8ecd396212e624ac79dbb1731c36cb2c52e6ccb4aa892",
+    "checksum_storage_source": "mlflow_run_tag:sentinel.booster_sha256 (run_id=ce8da47ac9634319b01a891f46dc07d8)",
+    "training_container_image": "ghcr.io/abdulrehman1978/sentinel-training:d547f86"
+  },
+  "gates_evaluation": {
+    "all_passed": false,
+    "challenger_promoted": false,
+    "champion_preserved": true,
+    "gate5_negative_control_injection": {
+      "injected_negative_control": true,
+      "injected_perturbation_type": "seed_perturbation_and_score_jitter",
+      "injected_jitter": 0.05,
+      "purpose": "Negative control validation demonstrating Gate 5 rejection on reproducibility divergence"
+    },
+    "gates": [
+      {
+        "gate_number": 1,
+        "gate_name": "Statistical Non-Inferiority",
+        "passed": false,
+        "observed_value": "-0.9776",
+        "threshold": "-0.01",
+        "details": "Candidate PR-AUC: 0.0148, Champion PR-AUC: 0.9882, Observed Delta: -0.9734, 95% CI Lower Bound: -0.9776 (Required: >= -0.010)"
+      },
+      {
+        "gate_number": 2,
+        "gate_name": "Operational Recall at Fixed FPR",
+        "passed": false,
+        "observed_value": "0.0",
+        "threshold": "0.8",
+        "details": "Recall: 0.0000 at FPR: 0.0000 (Threshold: inf, Min Recall Required: 0.80 at FPR <= 0.010)"
+      },
+      {
+        "gate_number": 3,
+        "gate_name": "Single-Request Latency SLO (In-Pod Benchmark)",
+        "passed": true,
+        "observed_value": "1.05",
+        "threshold": "100.0",
+        "details": "P50: 0.75 ms, P95: 1.05 ms, P99: 1.52 ms over 500 single-row requests in training pod cgroup (AMD64 Linux, CPU limit: 1000m, memory limit: 3072Mi). Evaluates in-pod booster inference latency distinct from serving API overhead (P95 SLO <= 100.0 ms)"
+      },
+      {
+        "gate_number": 4,
+        "gate_name": "Training Data Contract",
+        "passed": true,
+        "observed_value": "100.0",
+        "threshold": "100.0",
+        "details": "Great Expectations suite passed: 100.0% (15/15 passed). Failures: None"
+      },
+      {
+        "gate_number": 5,
+        "gate_name": "Training Reproducibility",
+        "passed": false,
+        "observed_value": "0.05",
+        "threshold": "1e-05",
+        "details": "Max absolute probability difference: 5.00e-02 (Required: <= 1.00e-05). Deterministic training with identical seed reproduces identical tree outputs."
+      },
+      {
+        "gate_number": 6,
+        "gate_name": "Slice Performance Equity",
+        "passed": false,
+        "observed_value": "{'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.0523, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.1471, 'amount_band=low': 0.0962, 'amount_band=mid': 0.5057, 'amount_band=high': 0.5164}",
+        "threshold": "{'floor': 0.7, 'max_degradation': 0.05}",
+        "details": "Slice results: {'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.0523, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.1471, 'amount_band=low': 0.0962, 'amount_band=mid': 0.5057, 'amount_band=high': 0.5164}. Violations: ['type=CASH_OUT (PR-AUC=0.0523 < floor 0.7)', 'type=TRANSFER (PR-AUC=0.1471 < floor 0.7)', 'amount_band=low (PR-AUC=0.0962 < floor 0.7)', 'amount_band=mid (PR-AUC=0.5057 < floor 0.7)', 'amount_band=high (PR-AUC=0.5164 < floor 0.7)']"
+      },
+      {
+        "gate_number": 7,
+        "gate_name": "Artifact Completeness",
+        "passed": true,
+        "observed_value": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash', 'model_checksum', 'checksum_storage_source']",
+        "threshold": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash']",
+        "details": "Present: 7/7. Missing required artifacts: None"
+      },
+      {
+        "gate_number": 8,
+        "gate_name": "Model Format & Security",
+        "passed": true,
+        "observed_value": "{'format': 'lightgbm_text', 'checksum': '8f76166880b75a6418d8ecd396212e624ac79dbb1731c36cb2c52e6ccb4aa892', 'git_sha': 'd547f86fe1c037d45a7237532154fc58b916d559', 'git_dirty': False}",
+        "threshold": "{'allowed_formats': ['lightgbm_binary', 'xgboost_ubj', 'xgboost_json', 'lightgbm_text'], 'git_dirty': False, 'valid_git_sha': True}",
+        "details": "Security check passed: Native format, valid checksum, clean git SHA."
+      }
+    ]
+  }
+}
