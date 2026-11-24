@@ -71,3 +71,13 @@ The following metrics are design targets and must not be presented as measured p
 5. **Prometheus storage non-persistent across cluster rebuilds:**
    - `local-path` provisioner is not used (data lives inside Kind node container, deleted on rebuild).
    - Use a host-mounted directory pre-chowned to UID 65534.
+
+6. **Training Image Tag Synchronization Procedure:**
+   - Automated: CI workflow `gitops-tag-bump` updates `infra/k8s/overlays/dev/kustomization.yaml` (for inference-api) and simultaneously bumps `DEFAULT_TRAINING_IMAGE` in `infra/k8s/base/mlops/airflow-dags-configmap.yaml`, `pipelines/dags/retrain_and_gate.py`, and `pipelines/dags/ingest_validate.py` upon PR merge to `main`.
+   - Manual procedure (local dev / emergency):
+     ```bash
+     TAG="<commit-sha>"
+     sed -i "s|DEFAULT_TRAINING_IMAGE = \"ghcr.io/abdulrehman1978/sentinel-training:.*\"|DEFAULT_TRAINING_IMAGE = \"ghcr.io/abdulrehman1978/sentinel-training:${TAG}\"|g" infra/k8s/base/mlops/airflow-dags-configmap.yaml pipelines/dags/retrain_and_gate.py pipelines/dags/ingest_validate.py
+     kubectl apply -f infra/k8s/base/mlops/airflow-dags-configmap.yaml
+     kubectl rollout restart deployment/airflow -n sentinel-mlops
+     ```

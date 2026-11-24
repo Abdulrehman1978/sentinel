@@ -51,9 +51,9 @@ interrupted any in-flight requests and may cause data loss (dropped prediction l
 
 ### Training job pod (sentinel-mlops)
 
-The Phase 5 OOM isolation test confirmed that training job pods are properly isolated:
-- An OOMKilled training pod does **not** restart the Airflow scheduler
-- `airflow_scheduler_restarts: 0` during OOM event (see `results/phase5_oom_test.json`)
+The Phase 5 OOM isolation test confirmed that training job pods are properly isolated using a synthetic memory allocator test workload (`results/phase5_oom_test.json`), where a test pod with a strict 256Mi limit was intentionally forced to allocate past its cgroup ceiling:
+- The synthetic allocator container was terminated with exit code 137 (`OOMKilled`)
+- An OOMKilled training pod does **not** restart the Airflow scheduler (`airflow_scheduler_restarts: 0` verified during OOM event)
 
 **If a training pod OOMs:**
 - Check `retrain_and_gate.py` memory configuration: `SENTINEL_TRAINING_MEMORY_LIMIT_GIB`

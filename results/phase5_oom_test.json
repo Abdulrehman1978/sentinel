@@ -3,6 +3,7 @@
     "timestamp": "2026-11-24T06:45:10+00:00",
     "mode": "oom_test",
     "workload": "synthetic_memory_allocator",
+    "workload_description": "Synthetic memory allocator test workload verifying cgroup limit enforcement and Airflow scheduler process isolation (not PaySim training memory exhaustion)",
     "git_sha": "d547f86fe1c037d45a7237532154fc58b916d559",
     "pod_name": "retrain-candidate-pod-fbg26euf",
     "namespace": "sentinel-mlops",
