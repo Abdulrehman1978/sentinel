@@ -178,10 +178,8 @@ Buckets at `le="0.025"`, `le="0.05"`, `le="0.1"`, `le="0.25"` are required.
     runbook: "https://github.com/Abdulrehman1978/sentinel/blob/main/docs/runbooks/InferenceLatencyP95BurnRateSlow.md"
 ```
 
-**Fault calibration note:** The CPU-throttle fault (reduce CPU limit to test latency degradation)
-must be calibrated at 30–50 RPS to push > 16.8% of requests past 100 ms.
-A 50m CPU limit may only add 20–30 ms. Use 30–40m with 30+ RPS.
-Record exact CPU limit and RPS values in the runbook.
+**Fault calibration hypothesis (to be empirically calibrated post-deploy):**
+The CPU-throttle numbers (30–40m CPU limit under 30–50 RPS load) are working hypotheses based on baseline single-threaded inference runtime (~2–4 ms CPU time per transaction). At 10 RPS, a 50m CPU limit is hypothesized to add only ~20–30 ms of scheduling delay, which would fail to breach the 100 ms threshold. A 30–40m limit under 30–50 RPS is hypothesized to induce sufficient CPU contention to push > 16.8% of requests past 100 ms. These figures must be calibrated and confirmed with measured raw data during the Phase 6 test execution and recorded in the runbook.
 
 ---
 
@@ -234,36 +232,40 @@ Requires StatsD-exported Airflow metrics.
 
 ## 7. Fault Injection Overlay Procedures
 
-To verify alerts without manual cluster edits, Sentinel maintains declarative fault overlays under `infra/k8s/overlays/`:
+To verify alerts without ad-hoc cluster edits, Sentinel maintains declarative fault overlays under `infra/k8s/overlays/`:
+- `infra/k8s/overlays/fault-availability`: Injects 504 Gateway Timeouts by lowering `SENTINEL_REQUEST_TIMEOUT_SECONDS` to `0.001` (1 ms).
+- `infra/k8s/overlays/fault-latency`: Injects CPU throttling by capping container CPU limits to `35m` (hypothesis).
 
-### Availability Fault Overlay (`infra/k8s/overlays/fault-availability`)
-Injects 504 Gateway Timeouts by lowering `SENTINEL_REQUEST_TIMEOUT_SECONDS` to `0.001` (1 ms), triggering the `InferenceAvailabilityBurnRateFast` alert.
+> [!WARNING]
+> Direct `kubectl apply -k` against a live cluster conflicts with Argo CD's automated reconciliation (`selfHeal: true`), which detects manual drift and immediately reverts changes to match the Git state within seconds. Use one of two supported execution procedures:
+
+### Procedure A: Pure GitOps (Recommended for CI / Scheduled Tests)
+1. Commit a temporary branch updating `infra/argocd/applications/sentinel-serving.yaml` to point `path: infra/k8s/overlays/fault-availability` (or `fault-latency`).
+2. Argo CD automatically synchronizes and rolls out the fault overlay.
+3. Observe alert firing in Alertmanager and Grafana.
+4. Revert the commit back to `path: infra/k8s/overlays/dev` and push to restore healthy state via GitOps.
+
+### Procedure B: Controlled Breakglass (Manual Operator Testing with selfHeal Pause)
+When testing interactively without pushing temporary commits to Git:
+
 ```bash
-# 1. Apply fault overlay
-kubectl apply -k infra/k8s/overlays/fault-availability
+# 1. Pause Argo CD selfHeal on the serving application
+kubectl patch app sentinel-serving -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":false}}}}'
+
+# 2. Apply the fault overlay
+kubectl apply -k infra/k8s/overlays/fault-availability   # or fault-latency
 kubectl rollout status deployment/inference-api -n sentinel-serving
 
-# 2. Verify alert fires in Alertmanager
+# 3. Verify alert fires in Alertmanager
 curl -s http://localhost:9093/api/v2/alerts | jq '.[].labels.alertname'
 
-# 3. Revert to standard dev configuration
+# 4. Revert to standard dev configuration
 kubectl apply -k infra/k8s/overlays/dev
 kubectl rollout status deployment/inference-api -n sentinel-serving
-```
 
-### Latency Fault Overlay (`infra/k8s/overlays/fault-latency`)
-Injects CPU throttling by capping container CPU limits to `35m` under 30–50 RPS load, forcing >16.8% of requests past 100 ms and triggering `InferenceLatencyP95BurnRateFast`.
-```bash
-# 1. Apply fault overlay
-kubectl apply -k infra/k8s/overlays/fault-latency
-kubectl rollout status deployment/inference-api -n sentinel-serving
-
-# 2. Verify alert fires in Alertmanager
-curl -s http://localhost:9093/api/v2/alerts | jq '.[].labels.alertname'
-
-# 3. Revert to standard dev configuration
-kubectl apply -k infra/k8s/overlays/dev
-kubectl rollout status deployment/inference-api -n sentinel-serving
+# 5. Re-enable Argo CD selfHeal and trigger immediate reconciliation
+kubectl patch app sentinel-serving -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":true}}}}'
+kubectl annotate app sentinel-serving -n argocd argocd.argoproj.io/refresh=hard --overwrite
 ```
 
 ---

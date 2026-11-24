@@ -45,18 +45,27 @@ The 5-minute short-window confirmation prevents false positives from brief traff
 > - Load RPS: `10` RPS
 > - Injected error rate: 100% (504 status codes captured by middleware counter)
 
-**To apply the availability fault:**
+> [!WARNING]
+> Direct `kubectl apply` conflicts with Argo CD `selfHeal: true`. When testing manually, pause selfHeal first:
+
 ```bash
-# Apply timeout fault overlay
+# 1. Pause Argo CD selfHeal
+kubectl patch app sentinel-serving -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":false}}}}'
+
+# 2. Apply timeout fault overlay
 kubectl apply -k infra/k8s/overlays/fault-availability
 kubectl rollout status deployment/inference-api -n sentinel-serving
-```
 
-**To revert:**
-```bash
-# Revert to standard dev overlay
+# 3. Verify alert fires in Alertmanager
+curl -s http://localhost:9093/api/v2/alerts | jq '.[].labels.alertname'
+
+# 4. Revert to standard dev configuration
 kubectl apply -k infra/k8s/overlays/dev
 kubectl rollout status deployment/inference-api -n sentinel-serving
+
+# 5. Re-enable Argo CD selfHeal and trigger immediate sync
+kubectl patch app sentinel-serving -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":true}}}}'
+kubectl annotate app sentinel-serving -n argocd argocd.argoproj.io/refresh=hard --overwrite
 ```
 
 ---

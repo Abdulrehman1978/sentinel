@@ -28,32 +28,42 @@ AND
 
 ---
 
-## Fault test calibration
+## Fault test calibration hypothesis & procedure
 
 > [!IMPORTANT]
-> The CPU-throttle fault test is used to deliberately fire this alert.
-> A 50m CPU limit at 10 RPS may only increase latency to 20–30 ms, which does NOT
-> push > 16.8% of requests past 100 ms.
+> The CPU-throttle fault test is used to deliberately fire this alert during Phase 6 acceptance.
+> The initial parameters (30–40m CPU limit under 30–50 RPS load) are **pre-deployment hypotheses**:
+> at 10 RPS, a 50m CPU limit is hypothesized to add only 20–30 ms of latency, which fails to breach
+> the 100 ms threshold.
 >
-> **Calibrated values (record here after first test):**
-> - CPU limit: `___m` (try 30–40m)
-> - Load RPS: `___` (use 30–50 RPS)
+> **Calibrated values (to be measured and recorded post-deploy):**
+> - Hypothesis CPU limit: `30–40m` (Calibrated: `___m`)
+> - Hypothesis Load RPS: `30–50 RPS` (Calibrated: `___`)
 > - Measured slow fraction at threshold: `___%`
 >
-> Update this runbook with the calibrated values before the Phase 6 acceptance test.
+> Update this runbook with the calibrated values during the Phase 6 acceptance test.
 
-**To apply the latency fault:**
+> [!WARNING]
+> Direct `kubectl apply` conflicts with Argo CD `selfHeal: true`. When testing manually, pause selfHeal first:
+
 ```bash
-# Apply CPU-throttle fault overlay (separate from default dev kustomization)
+# 1. Pause Argo CD selfHeal
+kubectl patch app sentinel-serving -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":false}}}}'
+
+# 2. Apply CPU-throttle fault overlay
 kubectl apply -k infra/k8s/overlays/fault-latency
-# Verify Argo syncs to the fault overlay (or apply directly for testing)
 kubectl rollout status deployment/inference-api -n sentinel-serving
-```
 
-**To revert:**
-```bash
+# 3. Verify alert fires in Alertmanager
+curl -s http://localhost:9093/api/v2/alerts | jq '.[].labels.alertname'
+
+# 4. Revert to standard dev configuration
 kubectl apply -k infra/k8s/overlays/dev
 kubectl rollout status deployment/inference-api -n sentinel-serving
+
+# 5. Re-enable Argo CD selfHeal and trigger immediate sync
+kubectl patch app sentinel-serving -n argocd --type merge -p '{"spec":{"syncPolicy":{"automated":{"selfHeal":true}}}}'
+kubectl annotate app sentinel-serving -n argocd argocd.argoproj.io/refresh=hard --overwrite
 ```
 
 ---

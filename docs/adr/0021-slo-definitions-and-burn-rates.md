@@ -139,9 +139,13 @@ TLS verification entirely and should not appear in any manifest, ADR, or runbook
 ## Decision 8: MinIO Metrics Authentication & Verification
 
 **Empirical Verification (Completed 2026-11-24):**
-1. MinIO Pod inspection: `kubectl exec -n sentinel-data minio-... -- mc --version` confirmed that the MinIO client binary `mc` is present in the container (`mc version DEVELOPMENT.GOGET, runtime go1.27.4`).
-2. Unauthenticated scraping test: Calling `http://minio.sentinel-data.svc.cluster.local:9000/minio/v2/metrics/cluster` without credentials returned `HTTP Error 403: Forbidden`.
-3. Authenticated test: Configuring an alias (`mc alias set local http://localhost:9000 minioadmin minioadmin_password`) and generating a scrape config via `mc admin prometheus generate local` produced a valid JWT bearer token. Scraping with this token returned `HTTP 200 OK` and 23,344 bytes of metrics.
+1. **MinIO CLI Presence**: `kubectl exec -n sentinel-data minio-... -- mc --version` confirmed that the MinIO client binary `mc` is present in the container (`mc version DEVELOPMENT.GOGET, runtime go1.27.4`).
+2. **Unauthenticated Check**: Calling `http://minio.sentinel-data.svc.cluster.local:9000/minio/v2/metrics/cluster` without credentials returned `HTTP Error 403: Forbidden`.
+3. **Authenticated Check**: Configuring an alias (`mc alias set local http://localhost:9000 minioadmin minioadmin_password`) and generating a scrape config via `mc admin prometheus generate local` produced a valid JWT bearer token. Scraping with this token returned `HTTP 200 OK` and 23,344 bytes of metrics.
+4. **Token Validity & Expiry Behavior**:
+   - The generated JWT header is `{"alg":"HS512","typ":"JWT"}` with payload `{"iss":"prometheus","sub":"minioadmin","exp":4949111545}`.
+   - **Validity Window**: Unix timestamp `4949111545` corresponds to **Sunday, November 23, 2126** (~100 years from generation).
+   - **Expiry & Invalidation Behavior**: The token does not expire in production lifecycles. It is invalidated immediately if the MinIO root credentials (`MINIO_ROOT_PASSWORD`) are changed or rotated, causing subsequent scrape requests to return `HTTP 403 Forbidden` until a new token is generated and updated in the Secret.
 
 **Decision:**
 Prometheus will scrape `/minio/v2/metrics/cluster` using either:

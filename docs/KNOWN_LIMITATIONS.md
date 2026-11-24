@@ -73,11 +73,12 @@ The following metrics are design targets and must not be presented as measured p
    - Use a host-mounted directory pre-chowned to UID 65534.
 
 6. **Training Image Tag Synchronization Procedure:**
-   - Automated: CI workflow `gitops-tag-bump` updates `infra/k8s/overlays/dev/kustomization.yaml` (for inference-api) and simultaneously bumps `DEFAULT_TRAINING_IMAGE` in `infra/k8s/base/mlops/airflow-dags-configmap.yaml`, `pipelines/dags/retrain_and_gate.py`, and `pipelines/dags/ingest_validate.py` upon PR merge to `main`.
+   - Single Source of Truth: `infra/k8s/base/mlops/airflow-dags-configmap.yaml` is the sole source of truth for the training image tag in the cluster (mounted by the Airflow pod into `/opt/airflow/dags`).
+   - Automated: CI workflow `gitops-tag-bump` updates `infra/k8s/overlays/dev/kustomization.yaml` (for inference-api) and simultaneously bumps `DEFAULT_TRAINING_IMAGE` in `infra/k8s/base/mlops/airflow-dags-configmap.yaml` upon PR merge to `main`. Python DAG files are never edited by CI.
    - Manual procedure (local dev / emergency):
      ```bash
      TAG="<commit-sha>"
-     sed -i "s|DEFAULT_TRAINING_IMAGE = \"ghcr.io/abdulrehman1978/sentinel-training:.*\"|DEFAULT_TRAINING_IMAGE = \"ghcr.io/abdulrehman1978/sentinel-training:${TAG}\"|g" infra/k8s/base/mlops/airflow-dags-configmap.yaml pipelines/dags/retrain_and_gate.py pipelines/dags/ingest_validate.py
+     sed -i "s|DEFAULT_TRAINING_IMAGE = \"ghcr.io/abdulrehman1978/sentinel-training:.*\"|DEFAULT_TRAINING_IMAGE = \"ghcr.io/abdulrehman1978/sentinel-training:${TAG}\"|g" infra/k8s/base/mlops/airflow-dags-configmap.yaml
      kubectl apply -f infra/k8s/base/mlops/airflow-dags-configmap.yaml
      kubectl rollout restart deployment/airflow -n sentinel-mlops
      ```
