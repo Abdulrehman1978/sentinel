@@ -1,0 +1,443 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: sentinel-monitoring
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus.sentinel-monitoring.svc.cluster.local:9090
+        isDefault: true
+        jsonData:
+          timeInterval: 15s
+          httpMethod: POST
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards-provider
+  namespace: sentinel-monitoring
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: 'Sentinel Dashboards'
+        orgId: 1
+        folder: 'Sentinel'
+        type: file
+        disableDeletion: true
+        editable: false
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-inference-api
+  namespace: sentinel-monitoring
+data:
+  sentinel-inference-api.json: |
+    {
+      "annotations": {"list": []},
+      "editable": false,
+      "title": "Sentinel - Inference API & SLIs",
+      "timezone": "utc",
+      "schemaVersion": 39,
+      "version": 1,
+      "panels": [
+        {
+          "id": 1,
+          "title": "HTTP Request Rate by Route & Status",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum by (route, status_code) (rate(sentinel_http_requests_total[5m]))", "legendFormat": "{{route}} - {{status_code}}"}
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Availability SLI Error Ratio (Target < 0.1%)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "sum(rate(sentinel_http_requests_total{status_code=~\"5..\"}[5m])) / sum(rate(sentinel_http_requests_total[5m]))", "legendFormat": "5xx Ratio (5m)"}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Latency SLI: P95 < 100ms Bucket Ratio (Target >= 95%)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "sum(rate(sentinel_request_duration_seconds_bucket{route=\"/v1/predict\",le=\"0.1\"}[5m])) / sum(rate(sentinel_request_duration_seconds_count{route=\"/v1/predict\"}[5m]))", "legendFormat": "Fraction < 100ms (5m)"}
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Prediction Score Distribution",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {"expr": "sum by (le) (rate(sentinel_prediction_score_bucket[5m]))", "legendFormat": "le={{le}}"}
+          ]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-system-resources
+  namespace: sentinel-monitoring
+data:
+  sentinel-system-resources.json: |
+    {
+      "annotations": {"list": []},
+      "editable": false,
+      "title": "Sentinel - System & Cluster Resources",
+      "timezone": "utc",
+      "schemaVersion": 39,
+      "version": 1,
+      "panels": [
+        {
+          "id": 1,
+          "title": "Pod Memory Working Set (Anon / Working)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"sentinel-.*\"})", "legendFormat": "{{pod}}"}
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Pod CPU Usage",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"sentinel-.*\"}[5m]))", "legendFormat": "{{pod}}"}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Container CPU Throttling Rate",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "sum by (pod) (rate(container_cpu_cfs_throttled_seconds_total{namespace=~\"sentinel-.*\"}[5m]))", "legendFormat": "{{pod}}"}
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Container Restarts & OOMKills",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {"expr": "sum by (pod) (kube_pod_container_status_restarts_total{namespace=~\"sentinel-.*\"})", "legendFormat": "{{pod}} restarts"},
+            {"expr": "sum by (pod) (kube_pod_container_status_last_terminated_reason{reason=\"OOMKilled\",namespace=~\"sentinel-.*\"})", "legendFormat": "{{pod}} OOMKilled"}
+          ]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-slo-burn-rates
+  namespace: sentinel-monitoring
+data:
+  sentinel-slo-burn-rates.json: |
+    {
+      "annotations": {"list": []},
+      "editable": false,
+      "title": "Sentinel - SLO Multi-Window Burn Rates",
+      "timezone": "utc",
+      "schemaVersion": 39,
+      "version": 1,
+      "panels": [
+        {
+          "id": 1,
+          "title": "Availability Fast Burn (3.36x / 1h, threshold > 0.00336)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "sum(rate(sentinel_http_requests_total{status_code=~\"5..\"}[1h])) / sum(rate(sentinel_http_requests_total[1h]))", "legendFormat": "1h Ratio"},
+            {"expr": "sum(rate(sentinel_http_requests_total{status_code=~\"5..\"}[5m])) / sum(rate(sentinel_http_requests_total[5m]))", "legendFormat": "5m Ratio"}
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Availability Slow Burn (1.40x / 6h, threshold > 0.00140)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "sum(rate(sentinel_http_requests_total{status_code=~\"5..\"}[6h])) / sum(rate(sentinel_http_requests_total[6h]))", "legendFormat": "6h Ratio"},
+            {"expr": "sum(rate(sentinel_http_requests_total{status_code=~\"5..\"}[30m])) / sum(rate(sentinel_http_requests_total[30m]))", "legendFormat": "30m Ratio"}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Latency Fast Burn (P95 > 100ms > 16.8%)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "1 - (sum(rate(sentinel_request_duration_seconds_bucket{route=\"/v1/predict\",le=\"0.1\"}[1h])) / sum(rate(sentinel_request_duration_seconds_count{route=\"/v1/predict\"}[1h])))", "legendFormat": "1h Slow Fraction"},
+            {"expr": "1 - (sum(rate(sentinel_request_duration_seconds_bucket{route=\"/v1/predict\",le=\"0.1\"}[5m])) / sum(rate(sentinel_request_duration_seconds_count{route=\"/v1/predict\"}[5m])))", "legendFormat": "5m Slow Fraction"}
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Active Alerts Count by Severity",
+          "type": "stat",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {"expr": "count by (severity) (ALERTS{alertstate=\"firing\"})", "legendFormat": "{{severity}}"}
+          ]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-mlops-pipelines
+  namespace: sentinel-monitoring
+data:
+  sentinel-mlops-pipelines.json: |
+    {
+      "annotations": {"list": []},
+      "editable": false,
+      "title": "Sentinel - MLOps Pipelines & Training Runs",
+      "timezone": "utc",
+      "schemaVersion": 39,
+      "version": 1,
+      "panels": [
+        {
+          "id": 1,
+          "title": "Airflow DAG Execution Duration",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "airflow_dag_run_duration_seconds", "legendFormat": "{{dag_id}} ({{state}})"}
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Airflow Task Instances Finish Total",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "rate(airflow_task_instance_finish_total[5m])", "legendFormat": "{{dag_id}} - {{task_id}} ({{state}})"}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Model Reloads by Outcome",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "rate(sentinel_model_reloads_total[5m])", "legendFormat": "{{status}}"}
+          ]
+        },
+        {
+          "id": 4,
+          "title": "Model Readiness Status Gauge",
+          "type": "stat",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {"expr": "sentinel_model_load_status", "legendFormat": "{{model_alias}}"}
+          ]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-data-storage
+  namespace: sentinel-monitoring
+data:
+  sentinel-data-storage.json: |
+    {
+      "annotations": {"list": []},
+      "editable": false,
+      "title": "Sentinel - Data & Storage (MinIO & Postgres)",
+      "timezone": "utc",
+      "schemaVersion": 39,
+      "version": 1,
+      "panels": [
+        {
+          "id": 1,
+          "title": "Prediction Logging Throughput vs Drops",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+          "targets": [
+            {"expr": "rate(sentinel_predictions_logged_total[5m])", "legendFormat": "Logged to Postgres (req/s)"},
+            {"expr": "rate(sentinel_predictions_logging_dropped_total[5m])", "legendFormat": "Dropped Backpressure (req/s)"}
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Prediction Logging In-Memory Queue Depth",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+          "targets": [
+            {"expr": "sentinel_prediction_queue_depth", "legendFormat": "Queue Depth"}
+          ]
+        },
+        {
+          "id": 3,
+          "title": "MinIO S3 Request Rate by API",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+          "targets": [
+            {"expr": "sum by (api) (rate(minio_s3_requests_total[5m]))", "legendFormat": "{{api}}"}
+          ]
+        },
+        {
+          "id": 4,
+          "title": "MinIO S3 Traffic (Bytes Received / Sent)",
+          "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+          "targets": [
+            {"expr": "rate(minio_s3_traffic_received_bytes[5m])", "legendFormat": "Received Bytes/s"},
+            {"expr": "rate(minio_s3_traffic_sent_bytes[5m])", "legendFormat": "Sent Bytes/s"}
+          ]
+        }
+      ]
+    }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: sentinel-monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: sentinel
+spec:
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      protocol: TCP
+  selector:
+    app.kubernetes.io/name: grafana
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: sentinel-monitoring
+  labels:
+    app.kubernetes.io/name: grafana
+    app.kubernetes.io/part-of: sentinel
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: grafana
+        app.kubernetes.io/part-of: sentinel
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 472
+        runAsGroup: 472
+        fsGroup: 472
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: grafana
+          image: grafana/grafana:13.3.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3000
+              name: http
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              value: "admin"
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: grafana-secret
+                  key: admin-password
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            - name: GF_SERVER_HTTP_ADDR
+              value: "0.0.0.0"
+            - name: GF_SERVER_HTTP_PORT
+              value: "3000"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+          volumeMounts:
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+            - name: dashboards-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+            - name: d-inference-api
+              mountPath: /var/lib/grafana/dashboards/sentinel-inference-api.json
+              subPath: sentinel-inference-api.json
+            - name: d-system-resources
+              mountPath: /var/lib/grafana/dashboards/sentinel-system-resources.json
+              subPath: sentinel-system-resources.json
+            - name: d-slo-burn-rates
+              mountPath: /var/lib/grafana/dashboards/sentinel-slo-burn-rates.json
+              subPath: sentinel-slo-burn-rates.json
+            - name: d-mlops-pipelines
+              mountPath: /var/lib/grafana/dashboards/sentinel-mlops-pipelines.json
+              subPath: sentinel-mlops-pipelines.json
+            - name: d-data-storage
+              mountPath: /var/lib/grafana/dashboards/sentinel-data-storage.json
+              subPath: sentinel-data-storage.json
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+      volumes:
+        - name: datasources
+          configMap:
+            name: grafana-datasources
+        - name: dashboards-provider
+          configMap:
+            name: grafana-dashboards-provider
+        - name: d-inference-api
+          configMap:
+            name: grafana-dashboard-inference-api
+        - name: d-system-resources
+          configMap:
+            name: grafana-dashboard-system-resources
+        - name: d-slo-burn-rates
+          configMap:
+            name: grafana-dashboard-slo-burn-rates
+        - name: d-mlops-pipelines
+          configMap:
+            name: grafana-dashboard-mlops-pipelines
+        - name: d-data-storage
+          configMap:
+            name: grafana-dashboard-data-storage
