@@ -1,6 +1,14 @@
 """Pytest fixtures for inference-api tests."""
 
+import os
+
 import pytest
+
+# Ensure Settings() succeeds if imported at module level during test collection.
+os.environ.setdefault("SENTINEL_AWS_ACCESS_KEY_ID", "test-access-key")
+os.environ.setdefault("SENTINEL_AWS_SECRET_ACCESS_KEY", "test-secret-key")
+os.environ.setdefault("AWS_ACCESS_KEY_ID", "test-access-key")
+os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "test-secret-key")
 
 
 @pytest.fixture(autouse=True)
