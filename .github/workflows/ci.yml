@@ -85,7 +85,10 @@ jobs:
         run: uv sync --locked --extra dev
 
       - name: Run unit test suite on sample fixture
-        run: uv run pytest tests/unit tests/skew services/inference-api/tests --cov --cov-fail-under=80
+        run: |
+          uv run pytest tests/unit tests/skew services/inference-api/tests --cov --cov-fail-under=80
+          PYTHONPATH=services/drift-monitor uv run pytest services/drift-monitor/tests --cov=services/drift-monitor/drift_monitor --cov-fail-under=80
+          PYTHONPATH=services/retrain-orchestrator uv run pytest services/retrain-orchestrator/tests --cov=services/retrain-orchestrator/retrain_orchestrator --cov-fail-under=80
 
   integration-tests:
     name: PostgreSQL Integration Tests
@@ -172,6 +175,8 @@ jobs:
           echo "IMAGE_NAME=ghcr.io/${OWNER}/sentinel-inference-api" >> $GITHUB_ENV
           echo "TRAINING_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-training" >> $GITHUB_ENV
           echo "ALERT_LOGGER_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-alert-logger" >> $GITHUB_ENV
+          echo "DRIFT_MONITOR_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-drift-monitor" >> $GITHUB_ENV
+          echo "RETRAIN_ORCH_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-retrain-orchestrator" >> $GITHUB_ENV
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -215,6 +220,26 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build drift monitor container image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/drift-monitor/Dockerfile
+          load: true
+          tags: ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build retrain orchestrator container image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/retrain-orchestrator/Dockerfile
+          load: true
+          tags: ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Scan container images with Trivy (pinned v0.76.2)
         run: |
           curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.76.2
@@ -222,6 +247,8 @@ jobs:
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.IMAGE_NAME }}:${{ github.sha }}
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }}
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }}
 
       - name: Generate SPDX SBOM with Syft (pinned v1.57.2)
         run: |
@@ -230,6 +257,8 @@ jobs:
           syft ${{ env.IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-inference-api-sbom.spdx.json
           syft ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-training-sbom.spdx.json
           syft ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-alert-logger-sbom.spdx.json
+          syft ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-drift-monitor-sbom.spdx.json
+          syft ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-retrain-orchestrator-sbom.spdx.json
 
       - name: Upload SPDX SBOM Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -239,6 +268,8 @@ jobs:
             sentinel-inference-api-sbom.spdx.json
             sentinel-training-sbom.spdx.json
             sentinel-alert-logger-sbom.spdx.json
+            sentinel-drift-monitor-sbom.spdx.json
+            sentinel-retrain-orchestrator-sbom.spdx.json
 
       - name: Container Smoke Test (Liveness Probes)
         run: |
@@ -305,18 +336,48 @@ jobs:
           docker stop alert-logger-smoke
           docker rm alert-logger-smoke
 
+          # 3. Drift Monitor Smoke Test
+          docker run -d --name drift-monitor-smoke -p 8086:8086 \
+            -e SENTINEL_DRIFT_REQUIRE_S3_CREDENTIALS=false \
+            ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }}
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8086/healthz; then break; fi
+            sleep 1
+          done
+          curl -s -f http://localhost:8086/healthz
+          docker stop drift-monitor-smoke
+          docker rm drift-monitor-smoke
+
+          # 4. Retrain Orchestrator Smoke Test
+          docker run -d --name retrain-orch-smoke -p 8085:8085 \
+            -e SENTINEL_RETRAIN_AUTH_TOKEN=ci-smoke-not-a-secret \
+            ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }}
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8085/healthz; then break; fi
+            sleep 1
+          done
+          curl -s -f http://localhost:8085/healthz
+          docker stop retrain-orch-smoke
+          docker rm retrain-orch-smoke
+
       - name: Push immutable images to GHCR
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.IMAGE_NAME }}:${SHORT_SHA}
           docker tag ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAINING_IMAGE_NAME }}:${SHORT_SHA}
           docker tag ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${SHORT_SHA}
+          docker tag ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }} ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${SHORT_SHA}
+          docker tag ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }} ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${SHORT_SHA}
           docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.IMAGE_NAME }}:${SHORT_SHA}
           docker push ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.TRAINING_IMAGE_NAME }}:${SHORT_SHA}
           docker push ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${SHORT_SHA}
+          docker push ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }}
+          docker push ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${SHORT_SHA}
+          docker push ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }}
+          docker push ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${SHORT_SHA}
 
   gitops-tag-bump:
     name: GitOps Dev Overlay Tag Bump
