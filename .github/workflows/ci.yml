@@ -85,7 +85,9 @@ jobs:
         run: uv sync --locked --extra dev
 
       - name: Run unit test suite on sample fixture
-        run: uv run pytest tests/unit tests/skew services/inference-api/tests --cov --cov-fail-under=80
+        run: |
+          uv run pytest tests/unit tests/skew services/inference-api/tests --cov --cov-fail-under=80
+          PYTHONPATH=services/traffic-simulator uv run pytest services/traffic-simulator/tests --cov=services/traffic-simulator/src --cov-fail-under=80
 
   integration-tests:
     name: PostgreSQL Integration Tests
@@ -172,6 +174,7 @@ jobs:
           echo "IMAGE_NAME=ghcr.io/${OWNER}/sentinel-inference-api" >> $GITHUB_ENV
           echo "TRAINING_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-training" >> $GITHUB_ENV
           echo "ALERT_LOGGER_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-alert-logger" >> $GITHUB_ENV
+          echo "TRAFFIC_SIM_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-traffic-simulator" >> $GITHUB_ENV
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -215,6 +218,16 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Build traffic simulator container image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/traffic-simulator/Dockerfile
+          load: true
+          tags: ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Scan container images with Trivy (pinned v0.76.2)
         run: |
           curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.76.2
@@ -222,6 +235,7 @@ jobs:
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.IMAGE_NAME }}:${{ github.sha }}
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }}
 
       - name: Generate SPDX SBOM with Syft (pinned v1.57.2)
         run: |
@@ -230,6 +244,7 @@ jobs:
           syft ${{ env.IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-inference-api-sbom.spdx.json
           syft ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-training-sbom.spdx.json
           syft ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-alert-logger-sbom.spdx.json
+          syft ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-traffic-simulator-sbom.spdx.json
 
       - name: Upload SPDX SBOM Artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -239,6 +254,7 @@ jobs:
             sentinel-inference-api-sbom.spdx.json
             sentinel-training-sbom.spdx.json
             sentinel-alert-logger-sbom.spdx.json
+            sentinel-traffic-simulator-sbom.spdx.json
 
       - name: Container Smoke Test (Liveness Probes)
         run: |
@@ -305,18 +321,41 @@ jobs:
           docker stop alert-logger-smoke
           docker rm alert-logger-smoke
 
+          # 3. Traffic Simulator Smoke Test
+          docker run -d --name traffic-sim-smoke -p 8090:8090 ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }}
+          sim_passed=0
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8090/healthz; then
+              echo "Traffic simulator liveness probe passed on attempt $i!"
+              sim_passed=1
+              break
+            fi
+            sleep 1
+          done
+          if [ $sim_passed -ne 1 ]; then
+            docker logs traffic-sim-smoke
+            docker stop traffic-sim-smoke || true
+            docker rm traffic-sim-smoke || true
+            exit 1
+          fi
+          docker stop traffic-sim-smoke
+          docker rm traffic-sim-smoke
+
       - name: Push immutable images to GHCR
         run: |
           SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
           docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.IMAGE_NAME }}:${SHORT_SHA}
           docker tag ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAINING_IMAGE_NAME }}:${SHORT_SHA}
           docker tag ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${SHORT_SHA}
+          docker tag ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${SHORT_SHA}
           docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.IMAGE_NAME }}:${SHORT_SHA}
           docker push ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.TRAINING_IMAGE_NAME }}:${SHORT_SHA}
           docker push ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
           docker push ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${SHORT_SHA}
+          docker push ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }}
+          docker push ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${SHORT_SHA}
 
   gitops-tag-bump:
     name: GitOps Dev Overlay Tag Bump

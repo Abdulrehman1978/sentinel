@@ -37,10 +37,10 @@ AND
 >
 > **Calibrated values (record here after first test):**
 > - CPU limit: `___m` (try 30–40m)
-> - Load RPS: `___` (use 30–50 RPS)
-> - Measured slow fraction at threshold: `___%`
+> - Load RPS: `30–50 RPS` (indicative 5s bursts under `35m` CPU limit: 30 RPS `p95=485.03ms` [overlapped rollout], 40 RPS `p95=206.30ms`, 50 RPS `p95=213.81ms`)
+> - Measured slow fraction at threshold: `> 95% > 100ms` during indicative bursts; sustained multi-minute firing of `InferenceLatencyP95BurnRateFast` is **unproven** in Phase 6.
 >
-> Update this runbook with the calibrated values before the Phase 6 acceptance test.
+> Note: `SENTINEL_RATE_LIMIT` (`1000/minute` in `dev`) must be lifted before Phase 9 sustained k6 load tests (>16.6 RPS).
 
 **To apply the latency fault:**
 ```bash

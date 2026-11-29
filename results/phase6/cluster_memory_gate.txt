@@ -1,0 +1,47 @@
+Date: 2026-11-29T12:01:03Z
+Git SHA: ec02152ee6b1a7ffd5b7c42253b894a3d566afad
+Environment: Kind v1.36.1 in WSL2 Ubuntu-24.04
+
+=== docker stats --no-stream ===
+CONTAINER ID   NAME                     CPU %     MEM USAGE / LIMIT     MEM %     NET I/O          BLOCK I/O       PIDS
+0051d0f78af7   sentinel-control-plane   59.20%    5.279GiB / 9.714GiB   54.35%    6.98GB / 259MB   11GB / 33.9GB   827
+
+=== Kind node cgroup memory (/sys/fs/cgroup/memory.current & anon) ===
+node_memory_current=6687670272
+anon 3739222016
+
+=== Cluster Pods ===
+NAMESPACE             NAME                                                READY   STATUS      RESTARTS        AGE
+argocd                argocd-application-controller-0                     1/1     Running     0               3h28m
+argocd                argocd-applicationset-controller-5769bb65cf-q9vpr   1/1     Running     0               3h28m
+argocd                argocd-redis-765d647874-mqds9                       1/1     Running     0               3h28m
+argocd                argocd-repo-server-5c85959b9d-29w69                 1/1     Running     0               3h28m
+argocd                argocd-server-6f8cfd689-lpxg8                       1/1     Running     0               3h28m
+kube-system           calico-kube-controllers-7bc9dccf69-gm7td            1/1     Running     0               3h33m
+kube-system           calico-node-pjpr4                                   1/1     Running     0               3h33m
+kube-system           coredns-589f44dc88-p8s6d                            1/1     Running     0               3h33m
+kube-system           coredns-589f44dc88-wjjss                            1/1     Running     0               3h33m
+kube-system           etcd-sentinel-control-plane                         1/1     Running     0               3h33m
+kube-system           kube-apiserver-sentinel-control-plane               1/1     Running     0               3h33m
+kube-system           kube-controller-manager-sentinel-control-plane      1/1     Running     14 (35m ago)    3h33m
+kube-system           kube-proxy-stb94                                    1/1     Running     0               3h33m
+kube-system           kube-scheduler-sentinel-control-plane               1/1     Running     13 (38m ago)    3h33m
+local-path-storage    local-path-provisioner-855c7b7774-z99xc             1/1     Running     0               3h33m
+sentinel-data         minio-85f5f49d69-f5kss                              1/1     Running     0               3h31m
+sentinel-data         postgres-6477756dfd-gnvrz                           1/1     Running     0               3h31m
+sentinel-mlops        airflow-97d7bb5c5-st6f7                             1/1     Running     0               100m
+sentinel-mlops        mlflow-56c66bdcdc-f7mpf                             1/1     Running     2 (3h26m ago)   3h31m
+sentinel-mlops        retrain-candidate-pod-ekehm9ff                      0/1     Completed   0               28m
+sentinel-monitoring   alert-logger-55c68cdc-6j4ct                         1/1     Running     0               30m
+sentinel-monitoring   alertmanager-76f495bd59-2cgwq                       1/1     Running     1 (3h10m ago)   3h31m
+sentinel-monitoring   grafana-594dc77d97-9648f                            1/1     Running     1 (3h21m ago)   3h31m
+sentinel-monitoring   kube-state-metrics-547ff66b96-j6wwk                 1/1     Running     2 (60m ago)     3h31m
+sentinel-monitoring   prometheus-655f449764-j6cvq                         1/1     Running     0               95m
+sentinel-monitoring   statsd-exporter-555b6bb9d-5zkg9                     1/1     Running     0               3h31m
+sentinel-serving      inference-api-88456d6cc-wwzvx                       1/1     Running     0               19m
+
+=== Prometheus /api/v1/alerts (verifying availability alert resolved after revert) ===
+Active/pending alerts: 3
+InferenceAvailabilityBurnRateSlow state=firing activeAt=2026-11-29T11:38:31.617281948Z
+InferenceLatencyP95BurnRateSlow state=firing activeAt=2026-11-29T11:35:01.617281948Z
+PodOOMKilled state=firing activeAt=2026-11-29T11:23:01.617281948Z
