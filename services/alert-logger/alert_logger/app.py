@@ -91,7 +91,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             alert_status = alert.status
             summary = alert.annotations.get("summary", "")
             description = alert.annotations.get("description", "")
-            runbook = alert.annotations.get("runbook", "")
+            runbook_url = alert.annotations.get("runbook_url", alert.annotations.get("runbook", ""))
 
             # Increment Prometheus counter
             ALERTS_RECEIVED_TOTAL.labels(
@@ -109,7 +109,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "severity": severity,
                 "summary": summary,
                 "description": description,
-                "runbook": runbook,
+                "runbook_url": runbook_url,
                 "labels": alert.labels,
                 "annotations": alert.annotations,
                 "startsAt": alert.startsAt,

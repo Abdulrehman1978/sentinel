@@ -81,7 +81,7 @@ async def test_webhook_alert_processing(
                 "annotations": {
                     "summary": "Inference availability fast burn",
                     "description": "504 error rate exceeded budget",
-                    "runbook": "https://sentinel.local/docs/runbooks/InferenceAvailabilityBurnRateFast.md",
+                    "runbook_url": "https://sentinel.local/docs/runbooks/InferenceAvailabilityBurnRateFast.md",
                 },
                 "startsAt": "2026-11-24T12:00:00Z",
                 "fingerprint": "a1b2c3d4",
@@ -130,7 +130,7 @@ async def test_webhook_alert_processing(
     assert log1["alertname"] == "InferenceAvailabilityBurnRateFast"
     assert log1["status"] == "firing"
     assert log1["severity"] == "critical"
-    assert "https://sentinel.local/docs/runbooks/" in log1["runbook"]
+    assert "https://sentinel.local/docs/runbooks/" in log1["runbook_url"]
 
     # Assert Prometheus metrics incremented
     metric_firing = ALERTS_RECEIVED_TOTAL.labels(
