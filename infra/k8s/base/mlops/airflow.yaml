@@ -52,7 +52,7 @@ spec:
             - -c
             - |
               echo "Initializing Airflow database..." && \
-              airflow db migrate && \
+              (airflow db init || airflow db migrate) && \
               (airflow users create \
                 --username admin \
                 --firstname Sentinel \

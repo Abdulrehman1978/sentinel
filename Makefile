@@ -1,6 +1,7 @@
 .PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train cluster-up cluster-down test-netpol k8s-dev verify-gitops
 
 SHELL := /usr/bin/env bash
+export PATH := $(HOME)/.local/bin:$(PATH)
 
 help:
 	@echo "Sentinel Platform Automation"
@@ -71,8 +72,13 @@ clean:
 cluster-up:
 	@./scripts/bootstrap_kind.sh
 
+bootstrap:
+	@./scripts/init_k8s_storage.sh
+	@./scripts/seed_champion_model.sh
+
 cluster-down:
 	@kind delete cluster --name sentinel
+	@docker run --rm -v /home/abdulrehman/.sentinel/kind-data:/data busybox:1.36.1 sh -c "rm -rf /data/postgres/* /data/postgres/.[!.]* /data/minio/* /data/minio/.[!.]* /data/prometheus/* /data/prometheus/.[!.]*" 2>/dev/null || true
 
 test-netpol:
 	@./scripts/test_network_policies.sh

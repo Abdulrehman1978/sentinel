@@ -75,8 +75,24 @@ def build_retraining_dag(dag_id: str, description: str, tags: list[str]) -> DAG:
                     name="MLFLOW_S3_ENDPOINT_URL",
                     value="http://minio.sentinel-data.svc.cluster.local:9000",
                 ),
-                k8s.V1EnvVar(name="AWS_ACCESS_KEY_ID", value="minioadmin"),
-                k8s.V1EnvVar(name="AWS_SECRET_ACCESS_KEY", value="minioadmin_password"),
+                k8s.V1EnvVar(
+                    name="AWS_ACCESS_KEY_ID",
+                    value_from=k8s.V1EnvVarSource(
+                        secret_key_ref=k8s.V1SecretKeySelector(
+                            name="s3-credentials",
+                            key="AWS_ACCESS_KEY_ID",
+                        )
+                    ),
+                ),
+                k8s.V1EnvVar(
+                    name="AWS_SECRET_ACCESS_KEY",
+                    value_from=k8s.V1EnvVarSource(
+                        secret_key_ref=k8s.V1SecretKeySelector(
+                            name="s3-credentials",
+                            key="AWS_SECRET_ACCESS_KEY",
+                        )
+                    ),
+                ),
                 k8s.V1EnvVar(
                     name="GIT_COMMIT_SHA",
                     value="{{ dag_run.conf.get('git_commit_sha', '') }}",

@@ -64,9 +64,15 @@ spec:
                 - ALL
           env:
             - name: MINIO_ROOT_USER
-              value: "minioadmin"
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_ACCESS_KEY_ID
             - name: MINIO_ROOT_PASSWORD
-              value: "minioadmin_password"
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
           ports:
             - containerPort: 9000
               name: s3

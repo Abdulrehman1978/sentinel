@@ -9,6 +9,8 @@ resources:
   - network-policies/data-network-policy.yaml
   - network-policies/mlops-network-policy.yaml
   - network-policies/training-pod-network-policy.yaml
+  - network-policies/monitoring-network-policy.yaml
   - data
   - mlops
   - serving
+  - monitoring

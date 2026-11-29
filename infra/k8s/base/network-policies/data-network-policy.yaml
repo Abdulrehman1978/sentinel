@@ -60,6 +60,13 @@ spec:
               - key: app.kubernetes.io/name
                 operator: In
                 values: ["mlflow", "airflow", "sentinel-training"]
+        # Allow Prometheus metrics scraping from sentinel-monitoring
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
       ports:
         - protocol: TCP
           port: 9000

@@ -26,11 +26,14 @@ else
     # Pre-provision persistent host directories with strict non-root ownership
     # PostgreSQL Alpine UID:GID = 70:70, mode 0700 (owner-only access)
     # MinIO Chainguard non-root UID:GID = 65532:65532, mode 0750
-    mkdir -p /home/abdulrehman/.sentinel/kind-data/postgres /home/abdulrehman/.sentinel/kind-data/minio
+    # Prometheus non-root UID:GID = 65534:65534, mode 0750
+    mkdir -p /home/abdulrehman/.sentinel/kind-data/postgres /home/abdulrehman/.sentinel/kind-data/minio /home/abdulrehman/.sentinel/kind-data/prometheus
     chown -R 70:70 /home/abdulrehman/.sentinel/kind-data/postgres 2>/dev/null || true
     chmod 0700 /home/abdulrehman/.sentinel/kind-data/postgres 2>/dev/null || true
     chown -R 65532:65532 /home/abdulrehman/.sentinel/kind-data/minio 2>/dev/null || true
     chmod 0750 /home/abdulrehman/.sentinel/kind-data/minio 2>/dev/null || true
+    chown -R 65534:65534 /home/abdulrehman/.sentinel/kind-data/prometheus 2>/dev/null || true
+    chmod 0750 /home/abdulrehman/.sentinel/kind-data/prometheus 2>/dev/null || true
 
     kind create cluster --config infra/kind/cluster-config.yaml
     # Ensure exact non-root ownership on container volume mounts
@@ -38,6 +41,8 @@ else
     docker exec "${CLUSTER_NAME}-control-plane" chmod 0700 /data/postgres
     docker exec "${CLUSTER_NAME}-control-plane" chown -R 65532:65532 /data/minio
     docker exec "${CLUSTER_NAME}-control-plane" chmod 0750 /data/minio
+    docker exec "${CLUSTER_NAME}-control-plane" chown -R 65534:65534 /prometheus-data 2>/dev/null || true
+    docker exec "${CLUSTER_NAME}-control-plane" chmod 0750 /prometheus-data 2>/dev/null || true
     log_pass "Kind cluster '${CLUSTER_NAME}' created."
 fi
 
@@ -46,6 +51,8 @@ docker exec "${CLUSTER_NAME}-control-plane" chown -R 70:70 /data/postgres 2>/dev
 docker exec "${CLUSTER_NAME}-control-plane" chmod 0700 /data/postgres 2>/dev/null || true
 docker exec "${CLUSTER_NAME}-control-plane" chown -R 65532:65532 /data/minio 2>/dev/null || true
 docker exec "${CLUSTER_NAME}-control-plane" chmod 0750 /data/minio 2>/dev/null || true
+docker exec "${CLUSTER_NAME}-control-plane" chown -R 65534:65534 /prometheus-data 2>/dev/null || true
+docker exec "${CLUSTER_NAME}-control-plane" chmod 0750 /prometheus-data 2>/dev/null || true
 
 # 2. Ensure Calico CNI is applied
 log_info "Ensuring Calico CNI (${CALICO_VERSION}) is applied..."
@@ -60,7 +67,11 @@ log_info "Ensuring required local container images are loaded into kind..."
 kind load docker-image sentinel-mlflow:v3.18.0 --name "${CLUSTER_NAME}" 2>/dev/null || true
 log_pass "Container images verified in cluster."
 
-# 4. Decrypt and apply SOPS secrets to all namespaces
+# 4. Apply base namespaces
+log_info "Applying base namespaces..."
+kubectl apply -f infra/k8s/base/namespaces.yaml
+
+# 5. Decrypt and apply SOPS secrets to all namespaces
 if [ -f "$HOME/.sentinel/age.key" ]; then
     log_info "Decrypting and applying SOPS secrets across namespaces..."
     ./scripts/apply_secrets.sh
@@ -69,12 +80,12 @@ else
     log_warn "Age key not found at $HOME/.sentinel/age.key. Skipping secret application."
 fi
 
-# 5. Apply dev namespaces and workloads via Kustomize
-log_info "Applying base namespaces, workloads, and NetworkPolicies via Kustomize (dev overlay)..."
+# 6. Apply dev workloads and NetworkPolicies via Kustomize
+log_info "Applying base workloads and NetworkPolicies via Kustomize (dev overlay)..."
 kubectl apply -k infra/k8s/overlays/dev
 log_pass "Sentinel workloads and NetworkPolicies applied successfully."
 
-# 6. Verify GitOps application if Argo CD is installed
+# 7. Verify GitOps application if Argo CD is installed
 if kubectl get application sentinel-platform -n argocd >/dev/null 2>&1; then
     log_info "Running GitOps verification..."
     ./scripts/verify_gitops.sh

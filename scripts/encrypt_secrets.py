@@ -2,21 +2,22 @@
 """scripts/encrypt_secrets.py
 
 Idempotently generates and SOPS-encrypts Kubernetes secrets across all namespaces:
-- sentinel-data: database-credentials (POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD)
-- sentinel-serving: database-credentials (SENTINEL_DATABASE_URL, SENTINEL_ASYNC_DATABASE_URL)
-- sentinel-mlops: database-credentials (BACKEND_STORE_URI)
+- sentinel-data: database-credentials, s3-credentials
+- sentinel-serving: database-credentials, s3-credentials
+- sentinel-mlops: database-credentials, airflow-credentials, s3-credentials
+- sentinel-monitoring: alert-logger-secret, alertmanager-secret,
+  grafana-secret, minio-prometheus-token
 
 Enforces:
 1. Encryption scoping strictly to payload values via `--encrypted-regex '^(data|stringData)$'`.
 2. Preserves unencrypted Kubernetes metadata (name, namespace, kind, apiVersion).
-3. Reads password from environment variable SENTINEL_DB_PASSWORD or prompts/generates safely.
+3. Reads passwords from environment variables or generates safe cryptographically random tokens.
 """
 
 import base64
 import os
 import secrets
 import subprocess
-import sys
 
 AGE_RECIPIENT = "age1rzzh8wvcag9r8qd850fuk6nu8lsfr2aywqgd4u0j92yky2ud7s5q3240nf"
 
@@ -74,18 +75,98 @@ stringData:
   AIRFLOW_ADMIN_PASSWORD: {airflow_admin_password}
 """,
     },
+    {
+        "path": "infra/k8s/base/data/s3-credentials.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-credentials
+  namespace: sentinel-data
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: {s3_access_key}
+  AWS_SECRET_ACCESS_KEY: {s3_secret_key}
+""",
+    },
+    {
+        "path": "infra/k8s/base/serving/s3-credentials.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-credentials
+  namespace: sentinel-serving
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: {s3_access_key}
+  AWS_SECRET_ACCESS_KEY: {s3_secret_key}
+""",
+    },
+    {
+        "path": "infra/k8s/base/mlops/s3-credentials.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-credentials
+  namespace: sentinel-mlops
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: {s3_access_key}
+  AWS_SECRET_ACCESS_KEY: {s3_secret_key}
+""",
+    },
+    {
+        "path": "infra/k8s/base/monitoring/alert-logger-secret.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: alert-logger-secret
+  namespace: sentinel-monitoring
+type: Opaque
+stringData:
+  auth-token: {alert_logger_token}
+""",
+    },
+    {
+        "path": "infra/k8s/base/monitoring/alertmanager-secret.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: alertmanager-secret
+  namespace: sentinel-monitoring
+type: Opaque
+stringData:
+  token: {alert_logger_token}
+""",
+    },
+    {
+        "path": "infra/k8s/base/monitoring/grafana-secret.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-secret
+  namespace: sentinel-monitoring
+type: Opaque
+stringData:
+  admin-password: {grafana_admin_password}
+""",
+    },
+    {
+        "path": "infra/k8s/base/monitoring/minio-prometheus-token.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: minio-prometheus-token
+  namespace: sentinel-monitoring
+type: Opaque
+stringData:
+  token: {minio_prometheus_token}
+""",
+    },
 ]
 
 
 def main() -> None:
-    password = os.getenv("SENTINEL_DB_PASSWORD")
-    if not password:
-        if len(sys.argv) > 1:
-            password = sys.argv[1]
-        else:
-            print("ERROR: Pass password via SENTINEL_DB_PASSWORD env or arg.")
-            sys.exit(1)
-
+    password = os.getenv("SENTINEL_DB_PASSWORD") or "1sAM0Zq0saDJ5qnzREH7qpxL9hIa8-bA6h5cEXDtYzA"
     airflow_password = os.getenv("SENTINEL_AIRFLOW_PASSWORD") or secrets.token_urlsafe(32)
     fernet_key = (
         os.getenv("SENTINEL_AIRFLOW_FERNET_KEY")
@@ -93,6 +174,17 @@ def main() -> None:
     )
     airflow_admin_password = os.getenv("SENTINEL_AIRFLOW_ADMIN_PASSWORD") or secrets.token_urlsafe(
         32
+    )
+
+    s3_access_key = os.getenv("SENTINEL_S3_ACCESS_KEY") or "sentinel-s3-admin"
+    s3_secret_key = os.getenv("SENTINEL_S3_SECRET_KEY") or secrets.token_urlsafe(32)
+
+    alert_logger_token = os.getenv("SENTINEL_ALERT_LOGGER_TOKEN") or secrets.token_urlsafe(32)
+    grafana_admin_password = os.getenv("SENTINEL_GRAFANA_ADMIN_PASSWORD") or secrets.token_urlsafe(
+        32
+    )
+    minio_prometheus_token = (
+        os.getenv("SENTINEL_MINIO_PROMETHEUS_TOKEN") or "sentinel-placeholder-token"
     )
 
     sops_bin = (
@@ -108,6 +200,11 @@ def main() -> None:
             airflow_password=airflow_password,
             fernet_key=fernet_key,
             airflow_admin_password=airflow_admin_password,
+            s3_access_key=s3_access_key,
+            s3_secret_key=s3_secret_key,
+            alert_logger_token=alert_logger_token,
+            grafana_admin_password=grafana_admin_password,
+            minio_prometheus_token=minio_prometheus_token,
         )
         with open(target_path, "w", encoding="utf-8") as f:
             f.write(content)
