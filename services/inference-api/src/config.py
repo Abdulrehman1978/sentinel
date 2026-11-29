@@ -47,6 +47,7 @@ class Settings(BaseSettings):
                 "SENTINEL_AWS_ACCESS_KEY_ID and SENTINEL_AWS_SECRET_ACCESS_KEY must be set"
             )
         return self
+
     aws_default_region: str = Field(default="us-east-1")
 
     model_name: str = Field(
