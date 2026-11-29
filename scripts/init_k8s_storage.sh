@@ -37,8 +37,12 @@ kubectl rollout status deployment/minio -n sentinel-data --timeout=120s
 log_info "Ensuring required S3 buckets exist in MinIO..."
 MINIO_POD=$(kubectl get pod -n sentinel-data -l app.kubernetes.io/name=minio -o jsonpath='{.items[0].metadata.name}')
 
-S3_USER="${AWS_ACCESS_KEY_ID:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' 2>/dev/null | base64 -d || echo "minioadmin")}"
-S3_PASS="${AWS_SECRET_ACCESS_KEY:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' 2>/dev/null | base64 -d || echo "minioadmin_password")}"
+S3_USER="${AWS_ACCESS_KEY_ID:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 -d)}"
+S3_PASS="${AWS_SECRET_ACCESS_KEY:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 -d)}"
+if [ -z "$S3_USER" ] || [ -z "$S3_PASS" ]; then
+    echo "ERROR: S3 credentials not found in environment or sentinel-data/s3-credentials secret." >&2
+    exit 1
+fi
 
 kubectl exec -n sentinel-data "$MINIO_POD" -- mc alias set myminio http://localhost:9000 "$S3_USER" "$S3_PASS" >/dev/null 2>&1 || true
 kubectl exec -n sentinel-data "$MINIO_POD" -- mc mb --ignore-existing myminio/sentinel-mlflow myminio/sentinel-dvc myminio/sentinel-drift

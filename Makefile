@@ -58,10 +58,12 @@ storage-up:
 storage-down:
 	@docker compose down
 
+SENTINEL_DATA_DIR ?= $(HOME)/.sentinel/kind-data
+
 train:
+	@test -n "$${AWS_ACCESS_KEY_ID}" || (echo "ERROR: AWS_ACCESS_KEY_ID must be set" >&2; exit 1)
+	@test -n "$${AWS_SECRET_ACCESS_KEY}" || (echo "ERROR: AWS_SECRET_ACCESS_KEY must be set" >&2; exit 1)
 	@MLFLOW_S3_ENDPOINT_URL=$${MLFLOW_S3_ENDPOINT_URL:-http://localhost:9000} \
-	 AWS_ACCESS_KEY_ID=$${AWS_ACCESS_KEY_ID:-minioadmin} \
-	 AWS_SECRET_ACCESS_KEY=$${AWS_SECRET_ACCESS_KEY:-minioadmin_password} \
 	 AWS_DEFAULT_REGION=$${AWS_DEFAULT_REGION:-us-east-1} \
 	 uv run python -m pipelines.training.train $(ARGS)
 
@@ -78,7 +80,7 @@ bootstrap:
 
 cluster-down:
 	@kind delete cluster --name sentinel
-	@docker run --rm -v /home/abdulrehman/.sentinel/kind-data:/data busybox:1.36.1 sh -c "rm -rf /data/postgres/* /data/postgres/.[!.]* /data/minio/* /data/minio/.[!.]* /data/prometheus/* /data/prometheus/.[!.]*" 2>/dev/null || true
+	@docker run --rm -v $(SENTINEL_DATA_DIR):/data busybox:1.36.1 sh -c "rm -rf /data/postgres/* /data/postgres/.[!.]* /data/minio/* /data/minio/.[!.]* /data/prometheus/* /data/prometheus/.[!.]*" 2>/dev/null || true
 
 test-netpol:
 	@./scripts/test_network_policies.sh

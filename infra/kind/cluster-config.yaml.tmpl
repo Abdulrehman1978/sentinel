@@ -17,9 +17,9 @@ nodes:
         listenAddress: "127.0.0.1"
         protocol: TCP
     extraMounts:
-      - hostPath: /home/abdulrehman/.sentinel/kind-data/postgres
+      - hostPath: ${SENTINEL_DATA_DIR}/postgres
         containerPath: /data/postgres
-      - hostPath: /home/abdulrehman/.sentinel/kind-data/minio
+      - hostPath: ${SENTINEL_DATA_DIR}/minio
         containerPath: /data/minio
-      - hostPath: /home/abdulrehman/.sentinel/kind-data/prometheus
+      - hostPath: ${SENTINEL_DATA_DIR}/prometheus
         containerPath: /prometheus-data

@@ -38,6 +38,7 @@
 
 ### Cluster Bootstrap & Rollout Targets
 - **Cluster Bootstrap Duration Target**: `< 60 seconds` from clean clone (`make cluster-up`). Measured cold-start time varies by hardware (WSL2 virtual disk I/O, Calico daemonset convergence).
+- **Persistent Host Data Directory (`SENTINEL_DATA_DIR`)**: Defaults to `${HOME}/.sentinel/kind-data`. `scripts/bootstrap_kind.sh` renders the gitignored `infra/kind/cluster-config.yaml` from `infra/kind/cluster-config.yaml.tmpl` at bootstrap time. Override `SENTINEL_DATA_DIR` to relocate Postgres, MinIO, and Prometheus hostPath mounts.
 - **Rollout Health & Availability Target**: `100% zero-drop availability` during rolling updates (`maxSurge: 1`, `maxUnavailable: 0`, container `preStop` hook `sleep 5`, `10 req/s` traffic stream).
 - **Inference Latency Target**: `P50 < 20 ms` over direct IPv4 loopback (`http://127.0.0.1:8000/v1/predict`). Bypasses Windows dual-stack IPv6 loopback connect timeout.
 

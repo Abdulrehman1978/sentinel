@@ -4,7 +4,7 @@ Uses pydantic-settings to load typed configuration strictly from environment var
 No secrets or operational parameters are hardcoded.
 """
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,8 +31,23 @@ class Settings(BaseSettings):
         default="http://localhost:9000",
         description="MinIO / S3 endpoint URL for MLflow artifacts",
     )
-    aws_access_key_id: str = Field(default="minioadmin")
-    aws_secret_access_key: str = Field(default="minioadmin_password")
+    aws_access_key_id: str = Field(
+        default="",
+        description="S3 / MinIO access key ID (required via SENTINEL_AWS_ACCESS_KEY_ID)",
+    )
+    aws_secret_access_key: str = Field(
+        default="",
+        description="S3 / MinIO secret access key (required via SENTINEL_AWS_SECRET_ACCESS_KEY)",
+    )
+
+    @model_validator(mode="after")
+    def _require_s3_credentials(self) -> "Settings":
+        if not self.aws_access_key_id.strip() or not self.aws_secret_access_key.strip():
+            raise ValueError(
+                "SENTINEL_AWS_ACCESS_KEY_ID and SENTINEL_AWS_SECRET_ACCESS_KEY must be set"
+            )
+        return self
+
     aws_default_region: str = Field(default="us-east-1")
 
     model_name: str = Field(

@@ -242,8 +242,27 @@ jobs:
 
       - name: Container Smoke Test (Liveness Probes)
         run: |
-          # 1. Inference API Smoke Test
-          docker run -d --name smoke-test -p 8000:8000 ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          # 1a. Inference API Negative Smoke Test (must fail closed without S3 credentials)
+          set +e
+          neg_output=$(docker run --rm --name smoke-test-neg ${{ env.IMAGE_NAME }}:${{ github.sha }} 2>&1)
+          neg_rc=$?
+          set -e
+          if [ $neg_rc -eq 0 ]; then
+            echo "ERROR: Inference API started without S3 credentials (expected fail-closed exit)!"
+            exit 1
+          fi
+          if ! echo "$neg_output" | grep -q "SENTINEL_AWS_ACCESS_KEY_ID and SENTINEL_AWS_SECRET_ACCESS_KEY must be set"; then
+            echo "ERROR: Missing expected fail-closed validation message in output:"
+            echo "$neg_output"
+            exit 1
+          fi
+          echo "Inference API negative smoke test passed (failed closed as expected)."
+
+          # 1b. Inference API Positive Smoke Test (with placeholder credentials)
+          docker run -d --name smoke-test -p 8000:8000 \
+            -e SENTINEL_AWS_ACCESS_KEY_ID=ci-smoke-not-a-secret \
+            -e SENTINEL_AWS_SECRET_ACCESS_KEY=ci-smoke-not-a-secret \
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
           passed=0
           for i in {1..30}; do
             if curl -s -f http://localhost:8000/healthz; then

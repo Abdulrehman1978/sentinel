@@ -7,8 +7,8 @@ import boto3
 from botocore.client import Config
 
 ENDPOINT_URL = os.getenv("MLFLOW_S3_ENDPOINT_URL", "http://localhost:9000")
-ACCESS_KEY = os.getenv("AWS_ACCESS_KEY_ID", "minioadmin")
-SECRET_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "minioadmin_password")
+ACCESS_KEY = os.environ["AWS_ACCESS_KEY_ID"]
+SECRET_KEY = os.environ["AWS_SECRET_ACCESS_KEY"]
 
 BUCKETS = ["sentinel-mlflow", "sentinel-dvc", "sentinel-drift"]
 
