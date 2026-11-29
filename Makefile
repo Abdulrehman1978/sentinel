@@ -82,6 +82,8 @@ cluster-down:
 	@kind delete cluster --name sentinel
 
 cluster-reset:
+	@test -n "$(SENTINEL_DATA_DIR)" || (echo "ERROR: SENTINEL_DATA_DIR must be non-empty" >&2; exit 1)
+	@read -r -p "This will DELETE all Postgres, MinIO, and Prometheus data in $(SENTINEL_DATA_DIR). Continue? [y/N] " ans && [ "$${ans}" = "y" ] || [ "$${ans}" = "Y" ]
 	@kind delete cluster --name sentinel
 	@docker run --rm -v $(SENTINEL_DATA_DIR):/data busybox:1.36.1 sh -c "rm -rf /data/postgres/* /data/postgres/.[!.]* /data/minio/* /data/minio/.[!.]* /data/prometheus/* /data/prometheus/.[!.]*" 2>/dev/null || true
 
