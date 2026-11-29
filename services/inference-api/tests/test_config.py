@@ -10,4 +10,4 @@ def test_settings_fail_closed_when_s3_credentials_missing(monkeypatch: pytest.Mo
     monkeypatch.delenv("SENTINEL_AWS_ACCESS_KEY_ID", raising=False)
     monkeypatch.delenv("SENTINEL_AWS_SECRET_ACCESS_KEY", raising=False)
     with pytest.raises(ValidationError):
-        Settings(_env_file=None)
+        Settings(_env_file=None)  # type: ignore[call-arg]
