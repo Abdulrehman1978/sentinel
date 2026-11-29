@@ -10,6 +10,14 @@ resources:
   - grafana.yaml
 
 configMapGenerator:
+  - name: prometheus-config
+    namespace: sentinel-monitoring
+    files:
+      - prometheus.yml
+  - name: prometheus-rules
+    namespace: sentinel-monitoring
+    files:
+      - slo_rules.yml
   - name: grafana-dashboards
     namespace: sentinel-monitoring
     files:

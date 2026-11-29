@@ -65,6 +65,7 @@ This can cause service degradation or complete outage depending on the pod.
 ### airflow-scheduler
 - Exit 1 → Check DAG parse errors: `kubectl exec -n sentinel-mlops <scheduler> -- airflow dags report`
 - DB connection failure → Check Postgres in `sentinel-data` namespace
+- **PostgreSQL password rotation:** A changed Postgres password in the `database-credentials` Secret does **not** change the password already stored in the persistent Postgres volume; password rotation requires running `ALTER USER <role> WITH PASSWORD '...';` against the database.
 
 ### mlflow-tracking
 - Exit 1 → Check MinIO connectivity and `MLFLOW_S3_ENDPOINT_URL`
