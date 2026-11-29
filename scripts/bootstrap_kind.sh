@@ -4,7 +4,8 @@ set -euo pipefail
 # scripts/bootstrap_kind.sh
 # Idempotently creates Sentinel kind cluster, provisions Calico CNI, and applies base namespaces/NetworkPolicies.
 
-export PATH="/home/abdulrehman/.local/bin:$PATH"
+export PATH="${HOME}/.local/bin:$PATH"
+SENTINEL_DATA_DIR="${SENTINEL_DATA_DIR:-${HOME}/.sentinel/kind-data}"
 
 BLUE='\033[0;34m'
 GREEN='\033[0;32m'
@@ -27,14 +28,15 @@ else
     # PostgreSQL Alpine UID:GID = 70:70, mode 0700 (owner-only access)
     # MinIO Chainguard non-root UID:GID = 65532:65532, mode 0750
     # Prometheus non-root UID:GID = 65534:65534, mode 0750
-    mkdir -p /home/abdulrehman/.sentinel/kind-data/postgres /home/abdulrehman/.sentinel/kind-data/minio /home/abdulrehman/.sentinel/kind-data/prometheus
-    chown -R 70:70 /home/abdulrehman/.sentinel/kind-data/postgres 2>/dev/null || true
-    chmod 0700 /home/abdulrehman/.sentinel/kind-data/postgres 2>/dev/null || true
-    chown -R 65532:65532 /home/abdulrehman/.sentinel/kind-data/minio 2>/dev/null || true
-    chmod 0750 /home/abdulrehman/.sentinel/kind-data/minio 2>/dev/null || true
-    chown -R 65534:65534 /home/abdulrehman/.sentinel/kind-data/prometheus 2>/dev/null || true
-    chmod 0750 /home/abdulrehman/.sentinel/kind-data/prometheus 2>/dev/null || true
+    mkdir -p "${SENTINEL_DATA_DIR}/postgres" "${SENTINEL_DATA_DIR}/minio" "${SENTINEL_DATA_DIR}/prometheus"
+    chown -R 70:70 "${SENTINEL_DATA_DIR}/postgres" 2>/dev/null || true
+    chmod 0700 "${SENTINEL_DATA_DIR}/postgres" 2>/dev/null || true
+    chown -R 65532:65532 "${SENTINEL_DATA_DIR}/minio" 2>/dev/null || true
+    chmod 0750 "${SENTINEL_DATA_DIR}/minio" 2>/dev/null || true
+    chown -R 65534:65534 "${SENTINEL_DATA_DIR}/prometheus" 2>/dev/null || true
+    chmod 0750 "${SENTINEL_DATA_DIR}/prometheus" 2>/dev/null || true
 
+    sed "s|\${SENTINEL_DATA_DIR}|${SENTINEL_DATA_DIR}|g" infra/kind/cluster-config.yaml.tmpl > infra/kind/cluster-config.yaml
     kind create cluster --config infra/kind/cluster-config.yaml
     # Ensure exact non-root ownership on container volume mounts
     docker exec "${CLUSTER_NAME}-control-plane" chown -R 70:70 /data/postgres
