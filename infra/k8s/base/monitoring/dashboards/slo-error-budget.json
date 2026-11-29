@@ -1,0 +1,49 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "title": "Sentinel - SLO & Error Budget",
+  "uid": "sentinel-slo-error-budget",
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Availability Burn Rate (1h / 5m vs 3.36x Fast & 1.40x Slow)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "(sum(rate(sentinel_http_requests_total{status_code=~\"5..\"}[1h])) / sum(rate(sentinel_http_requests_total[1h]))) / 0.001", "legendFormat": "1h Burn Rate (x)"},
+        {"expr": "(sum(rate(sentinel_http_requests_total{status_code=~\"5..\"}[5m])) / sum(rate(sentinel_http_requests_total[5m]))) / 0.001", "legendFormat": "5m Burn Rate (x)"}
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Latency P95 Burn Rate (1h / 5m vs 3.36x Fast & 1.40x Slow)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"expr": "(1 - (sum(rate(sentinel_request_duration_seconds_bucket{route=\"/v1/predict\",le=\"0.1\"}[1h])) / sum(rate(sentinel_request_duration_seconds_count{route=\"/v1/predict\"}[1h])))) / 0.05", "legendFormat": "1h Latency Burn (x)"},
+        {"expr": "(1 - (sum(rate(sentinel_request_duration_seconds_bucket{route=\"/v1/predict\",le=\"0.1\"}[5m])) / sum(rate(sentinel_request_duration_seconds_count{route=\"/v1/predict\"}[5m])))) / 0.05", "legendFormat": "5m Latency Burn (x)"}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "7-Day Availability Error Budget Remaining (%)",
+      "type": "stat",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "100 * (1 - ((sum(increase(sentinel_http_requests_total{status_code=~\"5..\"}[7d])) / sum(increase(sentinel_http_requests_total[7d]))) / 0.001))", "legendFormat": "Availability Budget %"}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Alerts Received by Alert Logger",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"expr": "sum by (alertname, status, severity) (sentinel_alerts_received_total)", "legendFormat": "{{alertname}} ({{status}})"}
+      ]
+    }
+  ]
+}

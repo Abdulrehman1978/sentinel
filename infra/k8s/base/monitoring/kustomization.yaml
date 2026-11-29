@@ -8,3 +8,13 @@ resources:
   - statsd-exporter.yaml
   - prometheus.yaml
   - grafana.yaml
+
+configMapGenerator:
+  - name: grafana-dashboards
+    namespace: sentinel-monitoring
+    files:
+      - dashboards/platform-health.json
+      - dashboards/inference-service-red.json
+      - dashboards/ml-data-quality.json
+      - dashboards/delivery-gitops.json
+      - dashboards/slo-error-budget.json
