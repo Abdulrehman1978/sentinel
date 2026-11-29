@@ -1,0 +1,60 @@
+Date: 2026-11-29T11:33:57Z
+Git SHA: abb666cb03e14b686bd1a0b17d346d4f7a7096a6
+Environment: Kind v1.36.1 in WSL2 Ubuntu-24.04
+
+=== Sending synthetic test alert to Alertmanager /api/v2/alerts ===
+
+HTTP 200
+=== alert-logger structured JSON logs ===
+INFO:     192.168.220.96:36970 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     192.168.220.64:51500 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:51512 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:51522 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:42820 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:42828 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     192.168.220.96:49310 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     192.168.220.64:42842 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:39382 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:39388 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:39394 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.96:56048 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     192.168.220.64:34222 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:34224 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:34234 - "GET /readyz HTTP/1.1" 200 OK
+=== alert-logger /metrics (sentinel_alerts_received_total) ===
+# HELP sentinel_alerts_received_total Total alert instances received via Alertmanager webhook
+# TYPE sentinel_alerts_received_total counter
+sentinel_alerts_received_total{alertname="InferenceAvailabilityBurnRateSlow",severity="warning",status="resolved"} 1.0
+# HELP sentinel_alertmanager_webhooks_total Total Alertmanager webhook calls processed by status code
+# TYPE sentinel_alertmanager_webhooks_total counter
+sentinel_alertmanager_webhooks_total{status_code="200"} 1.0
+
+=== Post-group_wait alert-logger logs ===
+INFO:     192.168.220.64:42842 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:39382 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:39388 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:39394 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.96:56048 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     192.168.220.64:34222 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:34224 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:34234 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     127.0.0.1:44432 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     192.168.220.64:55330 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:55344 - "GET /healthz HTTP/1.1" 200 OK
+2026-11-29 11:34:16,600 [INFO] sentinel.alert.logger: {"event": "alertmanager_notification", "received_at": "2026-11-29T11:34:16.600133+00:00", "alertname": "Phase6SmokeTestAlert", "status": "firing", "severity": "warning", "summary": "Phase 6 Alertmanager -> alert-logger pipeline verification", "description": "", "runbook": "", "labels": {"alertname": "Phase6SmokeTestAlert", "namespace": "sentinel-monitoring", "severity": "warning"}, "annotations": {"runbook_url": "https://github.com/Abdulrehman1978/sentinel/blob/main/docs/runbooks/InferenceAvailabilityBurnRateFast.md", "summary": "Phase 6 Alertmanager -> alert-logger pipeline verification"}, "startsAt": "2026-11-29T11:34:01Z", "endsAt": "0001-01-01T00:00:00Z", "fingerprint": "ab85d2d912d26705"}
+INFO:     192.168.220.75:37000 - "POST /webhook HTTP/1.1" 200 OK
+INFO:     192.168.220.96:52654 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     192.168.220.64:55354 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:57912 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:57918 - "GET /healthz HTTP/1.1" 200 OK
+INFO:     192.168.220.64:57924 - "GET /readyz HTTP/1.1" 200 OK
+INFO:     192.168.220.96:55444 - "GET /metrics HTTP/1.1" 200 OK
+INFO:     192.168.220.64:33450 - "GET /readyz HTTP/1.1" 200 OK
+=== Post-group_wait alert-logger /metrics ===
+# HELP sentinel_alerts_received_total Total alert instances received via Alertmanager webhook
+# TYPE sentinel_alerts_received_total counter
+sentinel_alerts_received_total{alertname="InferenceAvailabilityBurnRateSlow",severity="warning",status="resolved"} 1.0
+sentinel_alerts_received_total{alertname="Phase6SmokeTestAlert",severity="warning",status="firing"} 1.0
+# HELP sentinel_alertmanager_webhooks_total Total Alertmanager webhook calls processed by status code
+# TYPE sentinel_alertmanager_webhooks_total counter
+sentinel_alertmanager_webhooks_total{status_code="200"} 2.0

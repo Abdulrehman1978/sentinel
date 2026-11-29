@@ -1,0 +1,104 @@
+Date: 2026-11-29T11:37:46Z
+Git SHA: abb666cb03e14b686bd1a0b17d346d4f7a7096a6
+Environment: Kind v1.36.1 in WSL2 Ubuntu-24.04
+
+[2026-11-29T11:37:46Z] Step 1: Pausing Argo CD selfHeal for fault injection
+application.argoproj.io/sentinel-platform patched
+[2026-11-29T11:37:46Z] Step 2: Applying fault-availability overlay (SENTINEL_REQUEST_TIMEOUT_SECONDS=0.001)
+namespace/argocd configured
+namespace/sentinel-data unchanged
+namespace/sentinel-mlops unchanged
+namespace/sentinel-monitoring unchanged
+namespace/sentinel-serving unchanged
+storageclass.storage.k8s.io/sentinel-prometheus-local unchanged
+serviceaccount/airflow unchanged
+serviceaccount/kube-state-metrics unchanged
+serviceaccount/prometheus unchanged
+role.rbac.authorization.k8s.io/airflow-pod-manager unchanged
+clusterrole.rbac.authorization.k8s.io/kube-state-metrics unchanged
+clusterrole.rbac.authorization.k8s.io/prometheus unchanged
+rolebinding.rbac.authorization.k8s.io/airflow-pod-manager-binding unchanged
+clusterrolebinding.rbac.authorization.k8s.io/kube-state-metrics unchanged
+clusterrolebinding.rbac.authorization.k8s.io/prometheus unchanged
+configmap/airflow-dags unchanged
+configmap/alertmanager-config unchanged
+configmap/grafana-dashboard-data-storage unchanged
+configmap/grafana-dashboard-inference-api unchanged
+configmap/grafana-dashboard-mlops-pipelines unchanged
+configmap/grafana-dashboard-slo-burn-rates unchanged
+configmap/grafana-dashboard-system-resources unchanged
+configmap/grafana-dashboards-provider unchanged
+configmap/grafana-datasources unchanged
+configmap/prometheus-config unchanged
+configmap/prometheus-rules unchanged
+configmap/statsd-exporter-config unchanged
+service/minio unchanged
+service/postgres unchanged
+service/airflow unchanged
+service/mlflow unchanged
+service/alert-logger unchanged
+service/alertmanager unchanged
+service/grafana unchanged
+service/kube-state-metrics unchanged
+service/prometheus unchanged
+service/statsd-exporter unchanged
+service/inference-api unchanged
+persistentvolume/minio-pv unchanged
+persistentvolume/postgres-pv unchanged
+persistentvolume/sentinel-prometheus-pv unchanged
+persistentvolumeclaim/minio-pvc unchanged
+persistentvolumeclaim/postgres-pvc unchanged
+persistentvolumeclaim/sentinel-prometheus-pvc unchanged
+deployment.apps/minio unchanged
+deployment.apps/postgres unchanged
+deployment.apps/airflow configured
+deployment.apps/mlflow configured
+deployment.apps/alert-logger unchanged
+deployment.apps/alertmanager unchanged
+deployment.apps/grafana unchanged
+deployment.apps/kube-state-metrics unchanged
+deployment.apps/prometheus unchanged
+deployment.apps/statsd-exporter unchanged
+deployment.apps/inference-api configured
+networkpolicy.networking.k8s.io/allow-dns-egress unchanged
+networkpolicy.networking.k8s.io/default-deny-all unchanged
+networkpolicy.networking.k8s.io/minio-policy unchanged
+networkpolicy.networking.k8s.io/postgres-policy unchanged
+networkpolicy.networking.k8s.io/airflow-policy unchanged
+networkpolicy.networking.k8s.io/allow-dns-egress unchanged
+networkpolicy.networking.k8s.io/default-deny-all unchanged
+networkpolicy.networking.k8s.io/mlflow-policy unchanged
+networkpolicy.networking.k8s.io/training-pod-network-policy configured
+networkpolicy.networking.k8s.io/alert-logger-policy unchanged
+networkpolicy.networking.k8s.io/alertmanager-policy unchanged
+networkpolicy.networking.k8s.io/allow-dns-egress unchanged
+networkpolicy.networking.k8s.io/grafana-policy unchanged
+networkpolicy.networking.k8s.io/kube-state-metrics-policy unchanged
+networkpolicy.networking.k8s.io/monitoring-default-deny unchanged
+networkpolicy.networking.k8s.io/prometheus-policy unchanged
+networkpolicy.networking.k8s.io/statsd-exporter-policy unchanged
+networkpolicy.networking.k8s.io/allow-dns-egress unchanged
+networkpolicy.networking.k8s.io/default-deny-all unchanged
+networkpolicy.networking.k8s.io/inference-api-policy unchanged
+Waiting for deployment "inference-api" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "inference-api" rollout to finish: 1 old replicas are pending termination...
+deployment "inference-api" successfully rolled out
+[2026-11-29T11:38:11Z] Step 3: Verifying GitOps (expected OutOfSync failure while fault is active)
+[0;34m[INFO][0m Verifying Argo CD application 'sentinel-platform' in namespace 'argocd'...
+[0;34m[INFO][0m Target Revision: main
+[0;34m[INFO][0m Sync Status:     OutOfSync (Revision: 688a5d0)
+[0;34m[INFO][0m Health Status:   Healthy
+[0;31m[FAIL][0m Application is not Synced (current: 'OutOfSync').
+[0;31m[FAIL][0m GitOps verification failed with 1 error(s).
+make: *** [Makefile:89: verify-gitops] Error 1
+verify-gitops exited non-zero as expected during active fault
+[2026-11-29T11:38:12Z] Step 4: Sending fault traffic (10 RPS for 15s -> expecting 504 Gateway Timeout)
+Fault traffic status codes: {200: 7, 504: 143}
+[2026-11-29T11:38:28Z] Step 5: Waiting 20s for Prometheus scrape + rule evaluation...
+=== Prometheus /api/v1/alerts ===
+InferenceAvailabilityBurnRateFast state=firing activeAt=2026-11-29T11:38:31.617281948Z
+InferenceAvailabilityBurnRateSlow state=firing activeAt=2026-11-29T11:38:31.617281948Z
+InferenceLatencyP95BurnRateFast state=firing activeAt=2026-11-29T11:35:01.617281948Z
+InferenceLatencyP95BurnRateSlow state=firing activeAt=2026-11-29T11:35:01.617281948Z
+PodOOMKilled state=firing activeAt=2026-11-29T11:23:01.617281948Z
+ArgoCDOutOfSync state=pending activeAt=2026-11-29T11:38:01.617281948Z
