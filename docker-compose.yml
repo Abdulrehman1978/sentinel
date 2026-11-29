@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: sentinel
-      POSTGRES_PASSWORD: sentinel_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       POSTGRES_DB: mlflow
     ports:
       - "5432:5432"
@@ -27,8 +27,8 @@ services:
     restart: unless-stopped
     command: ["server", "/data", "--console-address", ":9001"]
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin_password
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?MINIO_ROOT_USER must be set in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD must be set in .env}
     ports:
       - "9000:9000"
       - "9001:9001"
@@ -53,7 +53,7 @@ services:
         condition: service_started
     command: >
       mlflow server
-      --backend-store-uri postgresql+psycopg2://sentinel:sentinel_password@postgres:5432/mlflow
+      --backend-store-uri postgresql+psycopg2://sentinel:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/mlflow
       --default-artifact-root s3://sentinel-mlflow/
       --artifacts-destination s3://sentinel-mlflow/
       --host 0.0.0.0
@@ -64,8 +64,8 @@ services:
     environment:
       MLFLOW_S3_ENDPOINT_URL: http://minio:9000
       MLFLOW_SERVER_ENABLE_JOB_EXECUTION: "false"
-      AWS_ACCESS_KEY_ID: minioadmin
-      AWS_SECRET_ACCESS_KEY: minioadmin_password
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID must be set in .env}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY must be set in .env}
     ports:
       - "5000:5000"
     deploy:
@@ -102,11 +102,11 @@ services:
     environment:
       SENTINEL_MLFLOW_TRACKING_URI: http://mlflow:5000
       SENTINEL_MLFLOW_S3_ENDPOINT_URL: http://minio:9000
-      SENTINEL_AWS_ACCESS_KEY_ID: minioadmin
-      SENTINEL_AWS_SECRET_ACCESS_KEY: minioadmin_password
+      SENTINEL_AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID must be set in .env}
+      SENTINEL_AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY must be set in .env}
       SENTINEL_AWS_DEFAULT_REGION: us-east-1
-      SENTINEL_DATABASE_URL: postgresql://sentinel:sentinel_password@postgres:5432/sentinel
-      SENTINEL_ASYNC_DATABASE_URL: postgresql://sentinel:sentinel_password@postgres:5432/sentinel
+      SENTINEL_DATABASE_URL: postgresql://sentinel:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/sentinel
+      SENTINEL_ASYNC_DATABASE_URL: postgresql://sentinel:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}@postgres:5432/sentinel
       SENTINEL_MODEL_NAME: sentinel-fraud-model
       SENTINEL_MODEL_ALIAS: champion
     ports:

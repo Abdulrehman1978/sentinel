@@ -193,12 +193,14 @@ def run_training(
     pos_count = int(np.sum(y_train == 1))
     scale_pos_weight = float(neg_count / max(1, pos_count))
 
-    # Configure MLflow and S3 storage endpoints
+    # Configure MLflow and S3 storage endpoints (fail closed if credentials missing)
     import os
 
+    if not os.environ.get("AWS_ACCESS_KEY_ID") or not os.environ.get("AWS_SECRET_ACCESS_KEY"):
+        raise ValueError(
+            "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set in the environment"
+        )
     os.environ.setdefault("MLFLOW_S3_ENDPOINT_URL", "http://localhost:9000")
-    os.environ.setdefault("AWS_ACCESS_KEY_ID", "minioadmin")
-    os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "minioadmin_password")
     os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
 
     mlflow.set_tracking_uri(tracking_uri)

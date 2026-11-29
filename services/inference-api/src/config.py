@@ -31,8 +31,8 @@ class Settings(BaseSettings):
         default="http://localhost:9000",
         description="MinIO / S3 endpoint URL for MLflow artifacts",
     )
-    aws_access_key_id: str = Field(default="minioadmin")
-    aws_secret_access_key: str = Field(default="minioadmin_password")
+    aws_access_key_id: str = Field(..., description="S3 / MinIO access key ID")
+    aws_secret_access_key: str = Field(..., description="S3 / MinIO secret access key")
     aws_default_region: str = Field(default="us-east-1")
 
     model_name: str = Field(

@@ -191,9 +191,15 @@ def main() -> None:
         s3_endpoint = os.getenv(
             "MLFLOW_S3_ENDPOINT_URL", "http://minio.sentinel-data.svc.cluster.local:9000"
         )
+        s3_key = os.getenv("AWS_ACCESS_KEY_ID")
+        s3_secret = os.getenv("AWS_SECRET_ACCESS_KEY")
+        if not s3_key or not s3_secret:
+            raise ValueError(
+                "AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be set in the environment"
+            )
         fs = s3fs.S3FileSystem(
-            key=os.getenv("AWS_ACCESS_KEY_ID", "minioadmin"),
-            secret=os.getenv("AWS_SECRET_ACCESS_KEY", "minioadmin_password"),
+            key=s3_key,
+            secret=s3_secret,
             client_kwargs={"endpoint_url": s3_endpoint},
         )
         s3_path = args.data_path.replace("s3://", "")

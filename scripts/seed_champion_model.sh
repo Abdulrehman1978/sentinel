@@ -28,8 +28,12 @@ sleep 3
 
 export MLFLOW_TRACKING_URI="http://localhost:5000"
 export MLFLOW_S3_ENDPOINT_URL="http://localhost:9000"
-export AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' 2>/dev/null | base64 -d || echo "minioadmin")}"
-export AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' 2>/dev/null | base64 -d || echo "minioadmin_password")}"
+export AWS_ACCESS_KEY_ID="${AWS_ACCESS_KEY_ID:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_ACCESS_KEY_ID}' | base64 -d)}"
+export AWS_SECRET_ACCESS_KEY="${AWS_SECRET_ACCESS_KEY:-$(kubectl get secret s3-credentials -n sentinel-data -o jsonpath='{.data.AWS_SECRET_ACCESS_KEY}' | base64 -d)}"
+if [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+    echo "ERROR: S3 credentials not found in environment or sentinel-data/s3-credentials secret." >&2
+    exit 1
+fi
 export PYTHONPATH="."
 
 log_info "Training models and registering champion model in MLflow..."
