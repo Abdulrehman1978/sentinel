@@ -1,4 +1,4 @@
-.PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train cluster-up cluster-down test-netpol k8s-dev verify-gitops
+.PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train cluster-up cluster-down cluster-reset test-netpol k8s-dev verify-gitops bootstrap
 
 SHELL := /usr/bin/env bash
 export PATH := $(HOME)/.local/bin:$(PATH)
@@ -79,6 +79,9 @@ bootstrap:
 	@./scripts/seed_champion_model.sh
 
 cluster-down:
+	@kind delete cluster --name sentinel
+
+cluster-reset:
 	@kind delete cluster --name sentinel
 	@docker run --rm -v $(SENTINEL_DATA_DIR):/data busybox:1.36.1 sh -c "rm -rf /data/postgres/* /data/postgres/.[!.]* /data/minio/* /data/minio/.[!.]* /data/prometheus/* /data/prometheus/.[!.]*" 2>/dev/null || true
 
