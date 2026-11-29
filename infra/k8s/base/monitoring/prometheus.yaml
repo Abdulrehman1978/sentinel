@@ -320,6 +320,8 @@ spec:
       app.kubernetes.io/name: prometheus
   template:
     metadata:
+      annotations:
+        sentinel.io/config-hash: "92a29c3e1c962db1"
       labels:
         app.kubernetes.io/name: prometheus
         app.kubernetes.io/part-of: sentinel

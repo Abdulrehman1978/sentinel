@@ -43,6 +43,41 @@ spec:
         runAsGroup: 0
         seccompProfile:
           type: RuntimeDefault
+      initContainers:
+        - name: airflow-db-init
+          image: apache/airflow:2.10.5-python3.11
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              echo "Running Airflow DB migration to completion..."
+              airflow db migrate || airflow db init
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: AIRFLOW__DATABASE__SQL_ALCHEMY_CONN
+            - name: AIRFLOW__CORE__FERNET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: AIRFLOW__CORE__FERNET_KEY
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 768Mi
       containers:
         - name: airflow
           image: apache/airflow:2.10.5-python3.11
@@ -52,8 +87,6 @@ spec:
             - -c
             - |
               set -e
-              echo "Initializing Airflow database..."
-              airflow db migrate || airflow db init
               (airflow users create \
                 --username admin \
                 --firstname Sentinel \
