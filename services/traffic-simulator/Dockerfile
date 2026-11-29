@@ -18,7 +18,7 @@ WORKDIR /app
 COPY --from=builder /app/.venv /app/.venv
 RUN rm -rf /app/.venv/lib/python3.11/site-packages/wheel* /app/.venv/bin/wheel /app/.venv/lib/python3.11/site-packages/pip* /app/.venv/bin/pip*
 
-COPY services/traffic-simulator/src /app/src
+COPY services/traffic-simulator/traffic_simulator /app/traffic_simulator
 
 RUN groupadd -g 10001 sentinel && \
     useradd -u 10001 -g sentinel -m -s /bin/bash sentinel && \
@@ -31,4 +31,4 @@ ENV PYTHONUNBUFFERED=1
 USER 10001:10001
 EXPOSE 8090
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8090"]
+CMD ["uvicorn", "traffic_simulator.main:app", "--host", "0.0.0.0", "--port", "8090"]

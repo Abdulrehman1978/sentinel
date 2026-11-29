@@ -87,7 +87,7 @@ jobs:
       - name: Run unit test suite on sample fixture
         run: |
           uv run pytest tests/unit tests/skew services/inference-api/tests --cov --cov-fail-under=80
-          PYTHONPATH=services/traffic-simulator uv run pytest services/traffic-simulator/tests --cov=services/traffic-simulator/src --cov-fail-under=80
+          PYTHONPATH=services/traffic-simulator uv run pytest services/traffic-simulator/tests --cov=services/traffic-simulator/traffic_simulator --cov-fail-under=80
 
   integration-tests:
     name: PostgreSQL Integration Tests

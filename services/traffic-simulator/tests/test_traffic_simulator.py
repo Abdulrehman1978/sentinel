@@ -5,10 +5,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from src.config import Settings
-from src.generator import TransactionGenerator
-from src.label_emitter import DelayedLabelEmitter
-from src.main import create_app
+from traffic_simulator.config import Settings
+from traffic_simulator.generator import TransactionGenerator
+from traffic_simulator.label_emitter import DelayedLabelEmitter
+from traffic_simulator.main import create_app
 
 
 def test_seeded_determinism() -> None:
