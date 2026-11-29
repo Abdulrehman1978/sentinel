@@ -53,8 +53,9 @@ spec:
             - |
               set -e
               echo "Running Airflow DB migration to completion..."
-              airflow db migrate || airflow db init
+              airflow db migrate
           securityContext:
+            runAsNonRoot: true
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: false
             capabilities:

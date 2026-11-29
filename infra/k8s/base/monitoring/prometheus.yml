@@ -1,0 +1,74 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager.sentinel-monitoring.svc.cluster.local:9093']
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'inference-api'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['inference-api.sentinel-serving.svc.cluster.local:8000']
+
+  - job_name: 'alert-logger'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['alert-logger.sentinel-monitoring.svc.cluster.local:8080']
+
+  - job_name: 'kube-state-metrics'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['kube-state-metrics.sentinel-monitoring.svc.cluster.local:8080']
+
+  - job_name: 'statsd-exporter'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['statsd-exporter.sentinel-monitoring.svc.cluster.local:9102']
+
+  - job_name: 'minio'
+    metrics_path: /minio/v2/metrics/cluster
+    bearer_token_file: /etc/prometheus/minio-token/token
+    static_configs:
+      - targets: ['minio.sentinel-data.svc.cluster.local:9000']
+
+  - job_name: 'argocd-application-controller'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['argocd-metrics.argocd.svc.cluster.local:8082']
+
+  - job_name: 'argocd-server'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['argocd-server-metrics.argocd.svc.cluster.local:8083']
+
+  - job_name: 'argocd-repo-server'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['argocd-repo-server.argocd.svc.cluster.local:8084']
+
+  - job_name: 'kubernetes-cadvisor'
+    scheme: https
+    tls_config:
+      ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    bearer_token_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - action: labelmap
+        regex: __meta_kubernetes_node_label_(.+)
+      - target_label: __address__
+        replacement: kubernetes.default.svc:443
+      - source_labels: [__meta_kubernetes_node_name]
+        regex: (.+)
+        target_label: __metrics_path__
+        replacement: /api/v1/nodes/${1}/proxy/metrics/cadvisor
