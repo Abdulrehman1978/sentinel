@@ -220,6 +220,72 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Scan core images with Trivy (pinned v0.76.2)
+        run: |
+          docker builder prune -af || true
+          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.76.2
+          trivy --version
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
+
+      - name: Generate core SPDX SBOM with Syft (pinned v1.57.2)
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sudo sh -s -- -b /usr/local/bin v1.57.2
+          syft version
+          syft ${{ env.IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-inference-api-sbom.spdx.json
+          syft ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-training-sbom.spdx.json
+          syft ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-alert-logger-sbom.spdx.json
+
+      - name: Core Container Smoke Test & Prune
+        run: |
+          set +e
+          neg_output=$(docker run --rm --name smoke-test-neg ${{ env.IMAGE_NAME }}:${{ github.sha }} 2>&1)
+          neg_rc=$?
+          set -e
+          if [ $neg_rc -eq 0 ]; then
+            echo "ERROR: Inference API started without S3 credentials (expected fail-closed exit)!"
+            exit 1
+          fi
+          if ! echo "$neg_output" | grep -q "SENTINEL_AWS_ACCESS_KEY_ID and SENTINEL_AWS_SECRET_ACCESS_KEY must be set"; then
+            echo "ERROR: Missing expected fail-closed validation message in output:"
+            echo "$neg_output"
+            exit 1
+          fi
+          docker run -d --name smoke-test -p 8000:8000 \
+            -e SENTINEL_AWS_ACCESS_KEY_ID=ci-smoke-not-a-secret \
+            -e SENTINEL_AWS_SECRET_ACCESS_KEY=ci-smoke-not-a-secret \
+            ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8000/healthz; then break; fi
+            sleep 1
+          done
+          curl -s -f http://localhost:8000/healthz
+          docker stop smoke-test && docker rm smoke-test
+
+          docker run -d --name alert-logger-smoke -p 8080:8080 ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8080/healthz; then break; fi
+            sleep 1
+          done
+          curl -s -f http://localhost:8080/healthz
+          docker stop alert-logger-smoke && docker rm alert-logger-smoke
+
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" = "push" ]; then
+            SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+            for img in "${{ env.IMAGE_NAME }}" "${{ env.TRAINING_IMAGE_NAME }}" "${{ env.ALERT_LOGGER_IMAGE_NAME }}"; do
+              docker tag "${img}:${{ github.sha }}" "${img}:${SHORT_SHA}"
+              docker push "${img}:${{ github.sha }}"
+              docker push "${img}:${SHORT_SHA}"
+            done
+          fi
+          docker rmi -f ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} || true
+          docker image prune -af || true
+          df -h
+
       - name: Build drift monitor container image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -240,30 +306,17 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Scan container images with Trivy (pinned v0.76.2)
+      - name: Scan Phase 7 images with Trivy
         run: |
           docker builder prune -af || true
           df -h
-          curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.76.2
-          trivy --version
-          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          rm -rf /tmp/trivy-*
-          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
-          rm -rf /tmp/trivy-*
-          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
-          rm -rf /tmp/trivy-*
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }}
           rm -rf /tmp/trivy-*
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }}
           rm -rf /tmp/trivy-*
 
-      - name: Generate SPDX SBOM with Syft (pinned v1.57.2)
+      - name: Generate Phase 7 SPDX SBOM with Syft
         run: |
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sudo sh -s -- -b /usr/local/bin v1.57.2
-          syft version
-          syft ${{ env.IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-inference-api-sbom.spdx.json
-          syft ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-training-sbom.spdx.json
-          syft ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-alert-logger-sbom.spdx.json
           syft ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-drift-monitor-sbom.spdx.json
           syft ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-retrain-orchestrator-sbom.spdx.json
 
@@ -278,72 +331,8 @@ jobs:
             sentinel-drift-monitor-sbom.spdx.json
             sentinel-retrain-orchestrator-sbom.spdx.json
 
-      - name: Container Smoke Test (Liveness Probes)
+      - name: Phase 7 Container Smoke Test & Push
         run: |
-          # 1a. Inference API Negative Smoke Test (must fail closed without S3 credentials)
-          set +e
-          neg_output=$(docker run --rm --name smoke-test-neg ${{ env.IMAGE_NAME }}:${{ github.sha }} 2>&1)
-          neg_rc=$?
-          set -e
-          if [ $neg_rc -eq 0 ]; then
-            echo "ERROR: Inference API started without S3 credentials (expected fail-closed exit)!"
-            exit 1
-          fi
-          if ! echo "$neg_output" | grep -q "SENTINEL_AWS_ACCESS_KEY_ID and SENTINEL_AWS_SECRET_ACCESS_KEY must be set"; then
-            echo "ERROR: Missing expected fail-closed validation message in output:"
-            echo "$neg_output"
-            exit 1
-          fi
-          echo "Inference API negative smoke test passed (failed closed as expected)."
-
-          # 1b. Inference API Positive Smoke Test (with placeholder credentials)
-          docker run -d --name smoke-test -p 8000:8000 \
-            -e SENTINEL_AWS_ACCESS_KEY_ID=ci-smoke-not-a-secret \
-            -e SENTINEL_AWS_SECRET_ACCESS_KEY=ci-smoke-not-a-secret \
-            ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          passed=0
-          for i in {1..30}; do
-            if curl -s -f http://localhost:8000/healthz; then
-              echo "Inference API liveness probe passed on attempt $i!"
-              passed=1
-              break
-            fi
-            echo "Waiting for inference API liveness probe... (attempt $i/30)"
-            sleep 1
-          done
-          if [ $passed -ne 1 ]; then
-            echo "Inference API liveness check failed after 30 seconds!"
-            docker logs smoke-test
-            docker stop smoke-test || true
-            docker rm smoke-test || true
-            exit 1
-          fi
-          docker stop smoke-test
-          docker rm smoke-test
-
-          # 2. Alert Logger Smoke Test
-          docker run -d --name alert-logger-smoke -p 8080:8080 ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
-          logger_passed=0
-          for i in {1..30}; do
-            if curl -s -f http://localhost:8080/healthz; then
-              echo "Alert logger liveness probe passed on attempt $i!"
-              logger_passed=1
-              break
-            fi
-            echo "Waiting for alert logger probe... (attempt $i/30)"
-            sleep 1
-          done
-          if [ $logger_passed -ne 1 ]; then
-            echo "Alert logger liveness check failed after 30 seconds!"
-            docker logs alert-logger-smoke
-            docker stop alert-logger-smoke || true
-            docker rm alert-logger-smoke || true
-            exit 1
-          fi
-          docker stop alert-logger-smoke
-          docker rm alert-logger-smoke
-
-          # 3. Drift Monitor Smoke Test
           docker run -d --name drift-monitor-smoke -p 8086:8086 \
             -e SENTINEL_DRIFT_REQUIRE_S3_CREDENTIALS=false \
             ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }}
@@ -352,10 +341,8 @@ jobs:
             sleep 1
           done
           curl -s -f http://localhost:8086/healthz
-          docker stop drift-monitor-smoke
-          docker rm drift-monitor-smoke
+          docker stop drift-monitor-smoke && docker rm drift-monitor-smoke
 
-          # 4. Retrain Orchestrator Smoke Test
           docker run -d --name retrain-orch-smoke -p 8085:8085 \
             -e SENTINEL_RETRAIN_AUTH_TOKEN=ci-smoke-not-a-secret \
             ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }}
@@ -364,27 +351,16 @@ jobs:
             sleep 1
           done
           curl -s -f http://localhost:8085/healthz
-          docker stop retrain-orch-smoke
-          docker rm retrain-orch-smoke
+          docker stop retrain-orch-smoke && docker rm retrain-orch-smoke
 
-      - name: Push immutable images to GHCR
-        run: |
-          SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
-          docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.IMAGE_NAME }}:${SHORT_SHA}
-          docker tag ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAINING_IMAGE_NAME }}:${SHORT_SHA}
-          docker tag ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${SHORT_SHA}
-          docker tag ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }} ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${SHORT_SHA}
-          docker tag ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }} ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${SHORT_SHA}
-          docker push ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          docker push ${{ env.IMAGE_NAME }}:${SHORT_SHA}
-          docker push ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
-          docker push ${{ env.TRAINING_IMAGE_NAME }}:${SHORT_SHA}
-          docker push ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
-          docker push ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${SHORT_SHA}
-          docker push ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }}
-          docker push ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${SHORT_SHA}
-          docker push ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }}
-          docker push ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${SHORT_SHA}
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" = "push" ]; then
+            SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+            for img in "${{ env.DRIFT_MONITOR_IMAGE_NAME }}" "${{ env.RETRAIN_ORCH_IMAGE_NAME }}"; do
+              docker tag "${img}:${{ github.sha }}" "${img}:${SHORT_SHA}"
+              docker push "${img}:${{ github.sha }}"
+              docker push "${img}:${SHORT_SHA}"
+            done
+          fi
 
   gitops-tag-bump:
     name: GitOps Dev Overlay Tag Bump
