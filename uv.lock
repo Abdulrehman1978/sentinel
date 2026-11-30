@@ -2903,6 +2903,7 @@ dependencies = [
     { name = "evidently" },
     { name = "fastapi" },
     { name = "great-expectations" },
+    { name = "httpx" },
     { name = "lightgbm" },
     { name = "mlflow" },
     { name = "numpy" },
@@ -2920,7 +2921,6 @@ dependencies = [
 
 [package.optional-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "mypy" },
     { name = "pre-commit" },
     { name = "pytest" },
@@ -2944,7 +2944,7 @@ requires-dist = [
     { name = "evidently", specifier = ">=0.7.23" },
     { name = "fastapi", specifier = ">=0.115.0" },
     { name = "great-expectations", specifier = "==1.25.0" },
-    { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.28.0" },
+    { name = "httpx", specifier = ">=0.28.0" },
     { name = "lightgbm", specifier = ">=4.5.0" },
     { name = "mlflow", specifier = ">=2.20.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.14.0" },

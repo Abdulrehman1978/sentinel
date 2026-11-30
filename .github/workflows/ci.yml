@@ -242,13 +242,20 @@ jobs:
 
       - name: Scan container images with Trivy (pinned v0.76.2)
         run: |
+          docker builder prune -af || true
+          df -h
           curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sudo sh -s -- -b /usr/local/bin v0.76.2
           trivy --version
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.DRIFT_MONITOR_IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.RETRAIN_ORCH_IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
 
       - name: Generate SPDX SBOM with Syft (pinned v1.57.2)
         run: |
