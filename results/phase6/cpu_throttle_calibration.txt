@@ -1,0 +1,95 @@
+Date: 2026-11-29T11:42:07Z
+Git SHA: abb666cb03e14b686bd1a0b17d346d4f7a7096a6
+Environment: Kind v1.36.1 in WSL2 Ubuntu-24.04
+
+[2026-11-29T11:42:07Z] Step 1: Pause selfHeal & apply fault-latency overlay (requests.cpu=20m, limits.cpu=35m, timeout=5.0s)
+application.argoproj.io/sentinel-platform patched
+namespace/argocd configured
+namespace/sentinel-data configured
+namespace/sentinel-mlops configured
+namespace/sentinel-monitoring configured
+namespace/sentinel-serving configured
+storageclass.storage.k8s.io/sentinel-prometheus-local configured
+serviceaccount/airflow configured
+serviceaccount/kube-state-metrics configured
+serviceaccount/prometheus configured
+role.rbac.authorization.k8s.io/airflow-pod-manager configured
+clusterrole.rbac.authorization.k8s.io/kube-state-metrics configured
+clusterrole.rbac.authorization.k8s.io/prometheus configured
+rolebinding.rbac.authorization.k8s.io/airflow-pod-manager-binding configured
+clusterrolebinding.rbac.authorization.k8s.io/kube-state-metrics configured
+clusterrolebinding.rbac.authorization.k8s.io/prometheus configured
+configmap/airflow-dags configured
+configmap/alertmanager-config configured
+configmap/grafana-dashboard-data-storage configured
+configmap/grafana-dashboard-inference-api configured
+configmap/grafana-dashboard-mlops-pipelines configured
+configmap/grafana-dashboard-slo-burn-rates configured
+configmap/grafana-dashboard-system-resources configured
+configmap/grafana-dashboards-provider configured
+configmap/grafana-datasources configured
+configmap/prometheus-config configured
+configmap/prometheus-rules configured
+configmap/statsd-exporter-config configured
+service/minio configured
+service/postgres configured
+service/airflow configured
+service/mlflow configured
+service/alert-logger configured
+service/alertmanager configured
+service/grafana configured
+service/kube-state-metrics configured
+service/prometheus configured
+service/statsd-exporter configured
+service/inference-api configured
+persistentvolume/minio-pv configured
+persistentvolume/postgres-pv configured
+persistentvolume/sentinel-prometheus-pv configured
+persistentvolumeclaim/minio-pvc configured
+persistentvolumeclaim/postgres-pvc configured
+persistentvolumeclaim/sentinel-prometheus-pvc configured
+deployment.apps/minio configured
+deployment.apps/postgres configured
+deployment.apps/airflow configured
+deployment.apps/mlflow configured
+deployment.apps/alert-logger configured
+deployment.apps/alertmanager configured
+deployment.apps/grafana configured
+deployment.apps/kube-state-metrics configured
+deployment.apps/prometheus configured
+deployment.apps/statsd-exporter configured
+deployment.apps/inference-api configured
+networkpolicy.networking.k8s.io/allow-dns-egress configured
+networkpolicy.networking.k8s.io/default-deny-all configured
+networkpolicy.networking.k8s.io/minio-policy configured
+networkpolicy.networking.k8s.io/postgres-policy configured
+networkpolicy.networking.k8s.io/airflow-policy configured
+networkpolicy.networking.k8s.io/allow-dns-egress configured
+networkpolicy.networking.k8s.io/default-deny-all configured
+networkpolicy.networking.k8s.io/mlflow-policy configured
+networkpolicy.networking.k8s.io/training-pod-network-policy configured
+networkpolicy.networking.k8s.io/alert-logger-policy configured
+networkpolicy.networking.k8s.io/alertmanager-policy configured
+networkpolicy.networking.k8s.io/allow-dns-egress configured
+networkpolicy.networking.k8s.io/grafana-policy configured
+networkpolicy.networking.k8s.io/kube-state-metrics-policy configured
+networkpolicy.networking.k8s.io/monitoring-default-deny configured
+networkpolicy.networking.k8s.io/prometheus-policy configured
+networkpolicy.networking.k8s.io/statsd-exporter-policy configured
+networkpolicy.networking.k8s.io/allow-dns-egress configured
+networkpolicy.networking.k8s.io/default-deny-all configured
+networkpolicy.networking.k8s.io/inference-api-policy configured
+Waiting for deployment "inference-api" rollout to finish: 1 old replicas are pending termination...
+error: timed out waiting for the condition
+[2026-11-29T11:45:17Z] Step 2: Run 30, 40, 50 RPS under 35m CPU limit
+Throttled (35m CPU) target=30 RPS (5s, n=150): codes={200: 150} p50=129.50ms p95=485.03ms p99=491.79ms
+Throttled (35m CPU) target=40 RPS (5s, n=200): codes={200: 200} p50=131.77ms p95=206.30ms p99=212.70ms
+Throttled (35m CPU) target=50 RPS (5s, n=250): codes={200: 250} p50=175.99ms p95=213.81ms p99=279.77ms
+[2026-11-29T11:45:32Z] Step 3: Re-enable selfHeal and verify GitOps recovery
+application.argoproj.io/sentinel-platform patched
+deployment "inference-api" successfully rolled out
+[0;34m[INFO][0m Verifying Argo CD application 'sentinel-platform' in namespace 'argocd'...
+[0;34m[INFO][0m Target Revision: main
+[0;34m[INFO][0m Sync Status:     Synced (Revision: 688a5d0)
+[0;34m[INFO][0m Health Status:   Healthy
+[0;32m[PASS][0m Argo CD application 'sentinel-platform' is tracking 'main', fully Synced, and Healthy.
