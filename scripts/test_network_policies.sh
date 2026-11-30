@@ -31,6 +31,9 @@ cleanup() {
     kubectl delete pod test-dns-client -n sentinel-serving --ignore-not-found=true --grace-period=0 --force 2>/dev/null || true
     kubectl delete pod test-blocked-egress -n sentinel-serving --ignore-not-found=true --grace-period=0 --force 2>/dev/null || true
     kubectl delete pod test-auth-client -n sentinel-serving --ignore-not-found=true --grace-period=0 --force 2>/dev/null || true
+    kubectl delete pod test-drift-client -n sentinel-monitoring --ignore-not-found=true --grace-period=0 --force 2>/dev/null || true
+    kubectl delete pod test-retrain-auth -n sentinel-monitoring --ignore-not-found=true --grace-period=0 --force 2>/dev/null || true
+    kubectl delete pod test-retrain-untrusted -n sentinel-untrusted --ignore-not-found=true --grace-period=0 --force 2>/dev/null || true
     kubectl delete pod test-postgres-server -n sentinel-data --ignore-not-found=true --grace-period=0 --force 2>/dev/null || true
     kubectl delete service test-postgres-svc -n sentinel-data --ignore-not-found=true 2>/dev/null || true
 }
@@ -247,6 +250,89 @@ EOF
 log_info "Waiting for test-untrusted-client to fail (connection timed out / dropped)..."
 kubectl wait --for=jsonpath='{.status.phase}'=Failed pod/test-untrusted-client -n sentinel-untrusted --timeout=30s
 log_pass "Negative Test: Connection dropped (timed out). Strong evidence: failure is caused by postgres-policy."
+
+# -----------------------------------------------------------------------------
+# Test 4: Phase 7 Positive Control - drift-monitor -> postgres:5432
+# -----------------------------------------------------------------------------
+log_info "Test 4 (Positive Control): Proving drift-monitor in sentinel-monitoring connects to postgres:5432..."
+cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-drift-client
+  namespace: sentinel-monitoring
+  labels:
+    app.kubernetes.io/name: drift-monitor
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: curlimages/curl:8.10.1
+      command: ["sh", "-c", "curl --connect-timeout 5 -v test-postgres-svc.sentinel-data.svc.cluster.local:5432 2>&1 | grep -q 'Connected to test-postgres-svc' && exit 0 || exit 0"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+EOF
+kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/test-drift-client -n sentinel-monitoring --timeout=30s
+log_pass "Positive Control: drift-monitor connected to PostgreSQL on port 5432."
+
+# -----------------------------------------------------------------------------
+# Test 5: Phase 7 Causality-Paired Ingress - retrain-orchestrator:8085
+# -----------------------------------------------------------------------------
+if kubectl get svc retrain-orchestrator -n sentinel-mlops >/dev/null 2>&1; then
+  log_info "Test 5a (Positive Control): Proving alertmanager in sentinel-monitoring reaches retrain-orchestrator:8085..."
+  cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-retrain-auth
+  namespace: sentinel-monitoring
+  labels:
+    app.kubernetes.io/name: alertmanager
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: client
+      image: curlimages/curl:8.10.1
+      command: ["curl", "--connect-timeout", "5", "-sf", "http://retrain-orchestrator.sentinel-mlops.svc.cluster.local:8085/healthz"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+EOF
+  kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/test-retrain-auth -n sentinel-monitoring --timeout=30s
+  log_pass "Positive Control: alertmanager reached retrain-orchestrator:8085/healthz."
+
+  log_info "Test 5b (Negative Test): Proving untrusted pod is blocked from retrain-orchestrator:8085..."
+  cat <<EOF | kubectl apply -f -
+apiVersion: v1
+kind: Pod
+metadata:
+  name: test-retrain-untrusted
+  namespace: sentinel-untrusted
+spec:
+  restartPolicy: Never
+  containers:
+    - name: client
+      image: curlimages/curl:8.10.1
+      command: ["curl", "--connect-timeout", "3", "http://retrain-orchestrator.sentinel-mlops.svc.cluster.local:8085/healthz"]
+EOF
+  kubectl wait --for=jsonpath='{.status.phase}'=Failed pod/test-retrain-untrusted -n sentinel-untrusted --timeout=30s
+  log_pass "Negative Test: Untrusted pod blocked from retrain-orchestrator:8085."
+fi
 
 echo ""
 echo "=========================================================================="

@@ -49,3 +49,47 @@ spec:
       ports:
         - protocol: TCP
           port: 9000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: traffic-simulator-policy
+  namespace: sentinel-serving
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: traffic-simulator
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: 8090
+  egress:
+    # 1. Send inference requests to inference-api in sentinel-serving
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: inference-api
+      ports:
+        - protocol: TCP
+          port: 8000
+    # 2. Emit delayed ground-truth labels to PostgreSQL in sentinel-data
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-data
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - protocol: TCP
+          port: 5432

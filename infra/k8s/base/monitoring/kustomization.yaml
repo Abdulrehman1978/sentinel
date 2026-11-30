@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - alert-logger.yaml
   - alertmanager.yaml
+  - drift-monitor.yaml
   - kube-state-metrics.yaml
   - statsd-exporter.yaml
   - prometheus.yaml

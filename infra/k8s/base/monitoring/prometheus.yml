@@ -25,6 +25,21 @@ scrape_configs:
     static_configs:
       - targets: ['alert-logger.sentinel-monitoring.svc.cluster.local:8080']
 
+  - job_name: 'drift-monitor'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['drift-monitor.sentinel-monitoring.svc.cluster.local:8086']
+
+  - job_name: 'retrain-orchestrator'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['retrain-orchestrator.sentinel-mlops.svc.cluster.local:8085']
+
+  - job_name: 'traffic-simulator'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['traffic-simulator.sentinel-serving.svc.cluster.local:8090']
+
   - job_name: 'kube-state-metrics'
     metrics_path: /metrics
     static_configs:

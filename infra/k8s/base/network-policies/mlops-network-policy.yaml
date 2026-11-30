@@ -104,3 +104,50 @@ spec:
       ports:
         - protocol: UDP
           port: 8125
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: retrain-orchestrator-policy
+  namespace: sentinel-mlops
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: retrain-orchestrator
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Allow Alertmanager webhooks and Prometheus scraping strictly from sentinel-monitoring
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-monitoring
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["alertmanager", "prometheus"]
+      ports:
+        - protocol: TCP
+          port: 8085
+  egress:
+    # 1. Persist audit trail in PostgreSQL
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-data
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: postgres
+      ports:
+        - protocol: TCP
+          port: 5432
+    # 2. Trigger Airflow DAGs via REST API
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: airflow
+      ports:
+        - protocol: TCP
+          port: 8080

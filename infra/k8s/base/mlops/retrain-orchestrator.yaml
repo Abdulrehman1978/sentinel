@@ -1,0 +1,105 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: retrain-orchestrator
+  namespace: sentinel-mlops
+  labels:
+    app.kubernetes.io/name: retrain-orchestrator
+    app.kubernetes.io/part-of: sentinel
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8085
+      targetPort: 8085
+      name: http
+  selector:
+    app.kubernetes.io/name: retrain-orchestrator
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: retrain-orchestrator
+  namespace: sentinel-mlops
+  labels:
+    app.kubernetes.io/name: retrain-orchestrator
+    app.kubernetes.io/part-of: sentinel
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: retrain-orchestrator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: retrain-orchestrator
+        app.kubernetes.io/part-of: sentinel
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: retrain-orchestrator
+          image: ghcr.io/abdulrehman1978/sentinel-retrain-orchestrator:phase7-dev
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: SENTINEL_RETRAIN_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: retrain-orchestrator-secret
+                  key: SENTINEL_RETRAIN_AUTH_TOKEN
+            - name: SENTINEL_RETRAIN_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: retrain-orchestrator-secret
+                  key: SENTINEL_RETRAIN_DATABASE_URL
+            - name: SENTINEL_RETRAIN_AIRFLOW_URL
+              value: "http://airflow.sentinel-mlops.svc.cluster.local:8080"
+            - name: SENTINEL_RETRAIN_AIRFLOW_USERNAME
+              value: "retrain_bot"
+            - name: SENTINEL_RETRAIN_AIRFLOW_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: retrain-orchestrator-secret
+                  key: SENTINEL_RETRAIN_AIRFLOW_PASSWORD
+            - name: SENTINEL_RETRAIN_AIRFLOW_DAG_ID
+              value: "retrain_on_drift"
+            - name: SENTINEL_RETRAIN_COOLDOWN_SECONDS
+              value: "3600"
+            - name: SENTINEL_RETRAIN_MAX_RETRAINS_PER_DAY
+              value: "3"
+          ports:
+            - containerPort: 8085
+              name: http
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8085
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8085
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi

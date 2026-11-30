@@ -98,6 +98,16 @@ spec:
               airflow users reset-password \
                 --username admin \
                 --password "${AIRFLOW_ADMIN_PASSWORD}"
+              (airflow users create \
+                --username retrain_bot \
+                --firstname Retrain \
+                --lastname Bot \
+                --role Op \
+                --email retrain-bot@sentinel.local \
+                --password "${AIRFLOW_RETRAIN_BOT_PASSWORD}" || true)
+              airflow users reset-password \
+                --username retrain_bot \
+                --password "${AIRFLOW_RETRAIN_BOT_PASSWORD}"
               echo "Starting Airflow webserver in background..."
               airflow webserver -p 8080 &
               echo "Starting Airflow scheduler in foreground..."
@@ -148,6 +158,11 @@ spec:
                 secretKeyRef:
                   name: airflow-credentials
                   key: AIRFLOW_ADMIN_PASSWORD
+            - name: AIRFLOW_RETRAIN_BOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: airflow-credentials
+                  key: AIRFLOW_RETRAIN_BOT_PASSWORD
           ports:
             - containerPort: 8080
               name: http

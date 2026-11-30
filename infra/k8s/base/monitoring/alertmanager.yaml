@@ -15,6 +15,12 @@ data:
       repeat_interval: 1h
       receiver: 'alert-logger'
       routes:
+        - match_re:
+            alertname: ^(ModelDataDriftDetected|ModelQualityDegraded)$
+          receiver: 'retrain-orchestrator'
+          group_wait: 5s
+          repeat_interval: 15m
+          continue: true
         - match:
             severity: critical
           receiver: 'alert-logger'
@@ -34,6 +40,13 @@ data:
             http_config:
               authorization:
                 credentials_file: '/etc/alertmanager/secrets/token'
+      - name: 'retrain-orchestrator'
+        webhook_configs:
+          - url: 'http://retrain-orchestrator.sentinel-mlops.svc.cluster.local:8085/webhook'
+            send_resolved: true
+            http_config:
+              authorization:
+                credentials_file: '/etc/alertmanager/secrets/retrain-token'
 ---
 apiVersion: v1
 kind: Service
