@@ -18,3 +18,11 @@ configMapGenerator:
     namespace: sentinel-monitoring
     files:
       - slo_rules.yml
+  - name: grafana-dashboards
+    namespace: sentinel-monitoring
+    files:
+      - dashboards/platform-health.json
+      - dashboards/inference-service-red.json
+      - dashboards/ml-data-quality.json
+      - dashboards/delivery-gitops.json
+      - dashboards/slo-error-budget.json
