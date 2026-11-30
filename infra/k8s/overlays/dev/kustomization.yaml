@@ -6,4 +6,4 @@ resources:
 
 images:
   - name: ghcr.io/abdulrehman1978/sentinel-inference-api
-    newTag: abb666c
+    newTag: d1881fc
