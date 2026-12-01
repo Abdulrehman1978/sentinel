@@ -34,4 +34,4 @@ EXPOSE 8086
 HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8086/healthz')" || exit 1
 
-CMD ["uvicorn", "drift_monitor.main:app", "--host", "0.0.0.0", "--port", "8086"]
+CMD ["uvicorn", "drift_monitor.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8086"]
