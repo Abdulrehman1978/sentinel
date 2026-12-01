@@ -1,0 +1,351 @@
+Date: 2026-12-01T03:55:33Z
+=== Pods with restarts ===
+NAMESPACE             NAME                                                READY   STATUS      RESTARTS        AGE   IP                NODE                     NOMINATED NODE   READINESS GATES
+argocd                argocd-application-controller-0                     1/1     Running     2 (17m ago)     43h   192.168.220.93    sentinel-control-plane   <none>           <none>
+argocd                argocd-applicationset-controller-5769bb65cf-q9vpr   1/1     Running     2 (17m ago)     43h   192.168.220.103   sentinel-control-plane   <none>           <none>
+argocd                argocd-redis-765d647874-mqds9                       1/1     Running     2 (17m ago)     43h   192.168.220.104   sentinel-control-plane   <none>           <none>
+argocd                argocd-repo-server-5c85959b9d-29w69                 1/1     Running     2 (17m ago)     43h   192.168.220.87    sentinel-control-plane   <none>           <none>
+argocd                argocd-server-6f8cfd689-lpxg8                       1/1     Running     2 (17m ago)     43h   192.168.220.73    sentinel-control-plane   <none>           <none>
+kube-system           calico-kube-controllers-7bc9dccf69-gm7td            1/1     Running     2 (17m ago)     43h   192.168.220.85    sentinel-control-plane   <none>           <none>
+kube-system           calico-node-pjpr4                                   1/1     Running     5 (17m ago)     43h   172.18.0.2        sentinel-control-plane   <none>           <none>
+kube-system           coredns-589f44dc88-p8s6d                            1/1     Running     2 (17m ago)     43h   192.168.220.88    sentinel-control-plane   <none>           <none>
+kube-system           coredns-589f44dc88-wjjss                            1/1     Running     2 (17m ago)     43h   192.168.220.70    sentinel-control-plane   <none>           <none>
+kube-system           etcd-sentinel-control-plane                         1/1     Running     2 (17m ago)     43h   172.18.0.2        sentinel-control-plane   <none>           <none>
+kube-system           kube-apiserver-sentinel-control-plane               1/1     Running     3 (17m ago)     43h   172.18.0.2        sentinel-control-plane   <none>           <none>
+kube-system           kube-controller-manager-sentinel-control-plane      1/1     Running     27 (15m ago)    43h   172.18.0.2        sentinel-control-plane   <none>           <none>
+kube-system           kube-proxy-stb94                                    1/1     Running     2 (17m ago)     43h   172.18.0.2        sentinel-control-plane   <none>           <none>
+kube-system           kube-scheduler-sentinel-control-plane               1/1     Running     27 (15m ago)    43h   172.18.0.2        sentinel-control-plane   <none>           <none>
+local-path-storage    local-path-provisioner-855c7b7774-z99xc             1/1     Running     2 (17m ago)     43h   192.168.220.98    sentinel-control-plane   <none>           <none>
+sentinel-data         minio-85f5f49d69-f5kss                              1/1     Running     2 (17m ago)     43h   192.168.220.97    sentinel-control-plane   <none>           <none>
+sentinel-data         postgres-6477756dfd-gnvrz                           1/1     Running     5 (14m ago)     43h   192.168.220.95    sentinel-control-plane   <none>           <none>
+sentinel-mlops        airflow-97d7bb5c5-st6f7                             1/1     Running     7 (8m26s ago)   41h   192.168.220.78    sentinel-control-plane   <none>           <none>
+sentinel-mlops        mlflow-56c66bdcdc-f7mpf                             1/1     Running     7 (14m ago)     43h   192.168.220.89    sentinel-control-plane   <none>           <none>
+sentinel-mlops        retrain-candidate-pod-ekehm9ff                      0/1     Completed   0               40h   <none>            sentinel-control-plane   <none>           <none>
+sentinel-monitoring   alert-logger-55c68cdc-6j4ct                         1/1     Running     5 (17m ago)     40h   192.168.220.99    sentinel-control-plane   <none>           <none>
+sentinel-monitoring   alertmanager-76f495bd59-2cgwq                       1/1     Running     3 (17m ago)     43h   192.168.220.91    sentinel-control-plane   <none>           <none>
+sentinel-monitoring   grafana-594dc77d97-9648f                            0/1     Running     19 (51s ago)    43h   192.168.220.90    sentinel-control-plane   <none>           <none>
+sentinel-monitoring   kube-state-metrics-547ff66b96-j6wwk                 1/1     Running     6 (15m ago)     43h   192.168.220.92    sentinel-control-plane   <none>           <none>
+sentinel-monitoring   prometheus-655f449764-j6cvq                         1/1     Running     2 (17m ago)     41h   192.168.220.86    sentinel-control-plane   <none>           <none>
+sentinel-monitoring   statsd-exporter-555b6bb9d-5zkg9                     1/1     Running     2 (17m ago)     43h   192.168.220.100   sentinel-control-plane   <none>           <none>
+sentinel-serving      inference-api-88456d6cc-wwzvx                       1/1     Running     4 (13m ago)     40h   192.168.220.102   sentinel-control-plane   <none>           <none>
+
+--- kubectl describe kube-system/kube-controller-manager-sentinel-control-plane ---
+    State:          Running
+      Started:      Tue, 01 Dec 2026 03:40:20 +0000
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Tue, 01 Dec 2026 03:39:05 +0000
+      Finished:     Tue, 01 Dec 2026 03:39:56 +0000
+    Ready:          True
+    Restart Count:  27
+    Requests:
+      cpu:        200m
+    Liveness:     http-get https://127.0.0.1:probe-port/healthz delay=10s timeout=15s period=10s #success=1 #failure=8
+    Startup:      http-get https://127.0.0.1:probe-port/healthz delay=10s timeout=15s period=10s #success=1 #failure=24
+    Environment:  <none>
+    Mounts:
+      /etc/ca-certificates from etc-ca-certificates (ro)
+      /etc/kubernetes/controller-manager.conf from kubeconfig (ro)
+      /etc/kubernetes/pki from k8s-certs (ro)
+      /etc/ssl/certs from ca-certs (ro)
+      /usr/local/share/ca-certificates from usr-local-share-ca-certificates (ro)
+      /usr/share/ca-certificates from usr-share-ca-certificates (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+--
+Events:
+  Type     Reason          Age                 From     Message
+  ----     ------          ----                ----     -------
+  Warning  Unhealthy       12h                 kubelet  spec.containers{kube-controller-manager}: Liveness probe failed: Get "https://127.0.0.1:10257/healthz": read tcp 127.0.0.1:38772->127.0.0.1:10257: read: connection reset by peer
+  Warning  Unhealthy       12h                 kubelet  spec.containers{kube-controller-manager}: Liveness probe failed: Get "https://127.0.0.1:10257/healthz": read tcp 127.0.0.1:42854->127.0.0.1:10257: read: connection reset by peer
+  Warning  Unhealthy       12h (x2 over 12h)   kubelet  spec.containers{kube-controller-manager}: Startup probe failed: Get "https://127.0.0.1:10257/healthz": dial tcp 127.0.0.1:10257: connect: connection refused
+  Warning  Unhealthy       12h                 kubelet  spec.containers{kube-controller-manager}: Liveness probe failed: Get "https://127.0.0.1:10257/healthz": write tcp 127.0.0.1:58080->127.0.0.1:10257: write: connection reset by peer
+  Warning  Unhealthy       11h (x13 over 13h)  kubelet  spec.containers{kube-controller-manager}: Liveness probe failed: Get "https://127.0.0.1:10257/healthz": dial tcp 127.0.0.1:10257: connect: connection refused
+  Warning  BackOff         11h (x10 over 13h)  kubelet  spec.containers{kube-controller-manager}: Back-off restarting failed container kube-controller-manager in pod kube-controller-manager-sentinel-control-plane_kube-system(7da8bd2a1cf2d89cda6842037b4b1154)
+  Normal   Pulled          11h (x10 over 13h)  kubelet  spec.containers{kube-controller-manager}: Container image "registry.k8s.io/kube-controller-manager:v1.36.1" already present on machine and can be accessed by the pod
+  Normal   Created         11h (x10 over 13h)  kubelet  spec.containers{kube-controller-manager}: Container created
+  Normal   Started         11h (x10 over 13h)  kubelet  spec.containers{kube-controller-manager}: Container started
+  Normal   SandboxChanged  17m                 kubelet  Pod sandbox changed, it will be killed and re-created.
+  Warning  Unhealthy       15m (x2 over 16m)   kubelet  spec.containers{kube-controller-manager}: Liveness probe failed: Get "https://127.0.0.1:10257/healthz": dial tcp 127.0.0.1:10257: connect: connection refused
+  Warning  Unhealthy       15m                 kubelet  spec.containers{kube-controller-manager}: Liveness probe failed: Get "https://127.0.0.1:10257/healthz": read tcp 127.0.0.1:52716->127.0.0.1:10257: read: connection reset by peer
+  Warning  BackOff         15m (x3 over 16m)   kubelet  spec.containers{kube-controller-manager}: Back-off restarting failed container kube-controller-manager in pod kube-controller-manager-sentinel-control-plane_kube-system(7da8bd2a1cf2d89cda6842037b4b1154)
+  Normal   Pulled          15m (x3 over 17m)   kubelet  spec.containers{kube-controller-manager}: Container image "registry.k8s.io/kube-controller-manager:v1.36.1" already present on machine and can be accessed by the pod
+  Normal   Created         15m (x3 over 17m)   kubelet  spec.containers{kube-controller-manager}: Container created
+  Normal   Started         15m (x3 over 17m)   kubelet  spec.containers{kube-controller-manager}: Container started
+--- kubectl describe kube-system/kube-scheduler-sentinel-control-plane ---
+    State:          Running
+      Started:      Tue, 01 Dec 2026 03:40:09 +0000
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Tue, 01 Dec 2026 03:37:46 +0000
+      Finished:     Tue, 01 Dec 2026 03:39:57 +0000
+    Ready:          True
+    Restart Count:  27
+    Requests:
+      cpu:        100m
+    Liveness:     http-get https://127.0.0.1:probe-port/livez delay=10s timeout=15s period=10s #success=1 #failure=8
+    Readiness:    http-get https://127.0.0.1:probe-port/readyz delay=0s timeout=15s period=1s #success=1 #failure=3
+    Startup:      http-get https://127.0.0.1:probe-port/livez delay=10s timeout=15s period=10s #success=1 #failure=24
+    Environment:  <none>
+    Mounts:
+      /etc/kubernetes/scheduler.conf from kubeconfig (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  kubeconfig:
+    Type:          HostPath (bare host directory volume)
+    Path:          /etc/kubernetes/scheduler.conf
+--
+Events:
+  Type     Reason          Age                  From     Message
+  ----     ------          ----                 ----     -------
+  Warning  Unhealthy       12h (x7 over 13h)    kubelet  spec.containers{kube-scheduler}: Liveness probe failed: Get "https://127.0.0.1:10259/livez": dial tcp 127.0.0.1:10259: connect: connection refused
+  Warning  Unhealthy       11h (x108 over 13h)  kubelet  spec.containers{kube-scheduler}: Readiness probe failed: Get "https://127.0.0.1:10259/readyz": dial tcp 127.0.0.1:10259: connect: connection refused
+  Normal   Pulled          11h (x11 over 13h)   kubelet  spec.containers{kube-scheduler}: Container image "registry.k8s.io/kube-scheduler:v1.36.1" already present on machine and can be accessed by the pod
+  Normal   Created         11h (x11 over 13h)   kubelet  spec.containers{kube-scheduler}: Container created
+  Normal   Started         11h (x11 over 13h)   kubelet  spec.containers{kube-scheduler}: Container started
+  Normal   SandboxChanged  17m                  kubelet  Pod sandbox changed, it will be killed and re-created.
+  Warning  Unhealthy       17m (x23 over 17m)   kubelet  spec.containers{kube-scheduler}: Readiness probe failed: HTTP probe failed with statuscode: 500
+  Warning  Unhealthy       15m                  kubelet  spec.containers{kube-scheduler}: Readiness probe failed: Get "https://127.0.0.1:10259/readyz": read tcp 127.0.0.1:36408->127.0.0.1:10259: read: connection reset by peer
+  Warning  Unhealthy       15m                  kubelet  spec.containers{kube-scheduler}: Readiness probe failed: Get "https://127.0.0.1:10259/readyz": dial tcp 127.0.0.1:10259: connect: connection refused
+  Normal   Pulled          15m (x2 over 17m)    kubelet  spec.containers{kube-scheduler}: Container image "registry.k8s.io/kube-scheduler:v1.36.1" already present on machine and can be accessed by the pod
+  Normal   Created         15m (x2 over 17m)    kubelet  spec.containers{kube-scheduler}: Container created
+  Normal   Started         15m (x2 over 17m)    kubelet  spec.containers{kube-scheduler}: Container started
+--- kubectl describe sentinel-monitoring/kube-state-metrics ---
+    State:          Running
+      Started:      Tue, 01 Dec 2026 03:40:03 +0000
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    2
+      Started:      Tue, 01 Dec 2026 03:39:33 +0000
+      Finished:     Tue, 01 Dec 2026 03:39:59 +0000
+    Ready:          True
+    Restart Count:  6
+    Limits:
+      cpu:     100m
+      memory:  128Mi
+    Requests:
+      cpu:        20m
+      memory:     64Mi
+    Liveness:     http-get http://:8080/healthz delay=5s timeout=1s period=10s #success=1 #failure=3
+    Readiness:    http-get http://:8080/ delay=5s timeout=1s period=10s #success=1 #failure=3
+    Environment:  <none>
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-9fsx7 (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  kube-api-access-9fsx7:
+    Type:                    Projected (a volume that contains injected data from multiple sources)
+    TokenExpirationSeconds:  3607
+--
+Events:
+  Type     Reason          Age                 From     Message
+  ----     ------          ----                ----     -------
+  Normal   Killing         12h                 kubelet  spec.containers{kube-state-metrics}: Container kube-state-metrics failed liveness probe, will be restarted
+  Normal   Pulled          12h (x2 over 13h)   kubelet  spec.containers{kube-state-metrics}: Container image "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0" already present on machine and can be accessed by the pod
+  Normal   Created         12h (x2 over 13h)   kubelet  spec.containers{kube-state-metrics}: Container created
+  Normal   Started         12h (x2 over 13h)   kubelet  spec.containers{kube-state-metrics}: Container started
+  Warning  Unhealthy       12h (x2 over 13h)   kubelet  spec.containers{kube-state-metrics}: Readiness probe failed: Get "http://192.168.220.110:8080/": dial tcp 192.168.220.110:8080: connect: connection refused
+  Warning  Unhealthy       12h (x2 over 13h)   kubelet  spec.containers{kube-state-metrics}: Liveness probe failed: Get "http://192.168.220.110:8080/healthz": dial tcp 192.168.220.110:8080: connect: connection refused
+  Warning  Unhealthy       11h (x13 over 13h)  kubelet  spec.containers{kube-state-metrics}: Readiness probe failed: Get "http://192.168.220.110:8080/": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy       11h (x14 over 13h)  kubelet  spec.containers{kube-state-metrics}: Liveness probe failed: Get "http://192.168.220.110:8080/healthz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Normal   SandboxChanged  16m (x3 over 17m)   kubelet  Pod sandbox changed, it will be killed and re-created.
+  Warning  Unhealthy       15m (x3 over 15m)   kubelet  spec.containers{kube-state-metrics}: Liveness probe failed: Get "http://192.168.220.92:8080/healthz": dial tcp 192.168.220.92:8080: connect: connection refused
+  Warning  Unhealthy       15m (x2 over 15m)   kubelet  spec.containers{kube-state-metrics}: Readiness probe failed: Get "http://192.168.220.92:8080/": dial tcp 192.168.220.92:8080: connect: connection refused
+  Normal   Killing         15m                 kubelet  spec.containers{kube-state-metrics}: Container kube-state-metrics failed liveness probe, will be restarted
+  Normal   Pulled          15m (x2 over 16m)   kubelet  spec.containers{kube-state-metrics}: Container image "registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.20.0" already present on machine and can be accessed by the pod
+  Normal   Created         15m (x2 over 16m)   kubelet  spec.containers{kube-state-metrics}: Container created
+  Normal   Started         15m (x2 over 16m)   kubelet  spec.containers{kube-state-metrics}: Container started
+  Warning  Unhealthy       13m                 kubelet  spec.containers{kube-state-metrics}: Liveness probe failed: Get "http://192.168.220.92:8080/healthz": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+--- kubectl describe sentinel-mlops/mlflow ---
+    State:          Running
+      Started:      Tue, 01 Dec 2026 03:41:20 +0000
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    137
+      Started:      Tue, 01 Dec 2026 03:39:18 +0000
+      Finished:     Tue, 01 Dec 2026 03:41:18 +0000
+    Ready:          True
+    Restart Count:  7
+    Limits:
+      cpu:     500m
+      memory:  1Gi
+    Requests:
+      cpu:      100m
+      memory:   256Mi
+    Liveness:   tcp-socket :5000 delay=45s timeout=5s period=10s #success=1 #failure=5
+    Readiness:  http-get http://:5000/health delay=30s timeout=3s period=5s #success=1 #failure=5
+    Environment:
+      BACKEND_STORE_URI:                   <set to the key 'BACKEND_STORE_URI' in secret 'database-credentials'>  Optional: false
+      AWS_ACCESS_KEY_ID:                   <set to the key 'AWS_ACCESS_KEY_ID' in secret 's3-credentials'>        Optional: false
+      AWS_SECRET_ACCESS_KEY:               <set to the key 'AWS_SECRET_ACCESS_KEY' in secret 's3-credentials'>    Optional: false
+      MLFLOW_S3_ENDPOINT_URL:              http://minio.sentinel-data.svc.cluster.local:9000
+      MLFLOW_SERVER_ENABLE_JOB_EXECUTION:  false
+    Mounts:
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-kbr5v (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+--
+Events:
+  Type     Reason          Age                 From     Message
+  ----     ------          ----                ----     -------
+  Warning  Unhealthy       11h (x6 over 12h)   kubelet  spec.containers{mlflow}: Readiness probe failed: Get "http://192.168.220.111:5000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Normal   SandboxChanged  16m (x3 over 17m)   kubelet  Pod sandbox changed, it will be killed and re-created.
+  Warning  Unhealthy       14m (x5 over 15m)   kubelet  spec.containers{mlflow}: Liveness probe failed: dial tcp 192.168.220.89:5000: connect: connection refused
+  Normal   Killing         14m                 kubelet  spec.containers{mlflow}: Container mlflow failed liveness probe, will be restarted
+  Normal   Pulled          14m (x2 over 16m)   kubelet  spec.containers{mlflow}: Container image "sentinel-mlflow:v3.18.0" already present on machine and can be accessed by the pod
+  Normal   Created         14m (x2 over 16m)   kubelet  spec.containers{mlflow}: Container created
+  Normal   Started         14m (x2 over 16m)   kubelet  spec.containers{mlflow}: Container started
+  Warning  Unhealthy       13m (x20 over 15m)  kubelet  spec.containers{mlflow}: Readiness probe failed: Get "http://192.168.220.89:5000/health": dial tcp 192.168.220.89:5000: connect: connection refused
+--- kubectl describe sentinel-monitoring/alertmanager ---
+    State:          Running
+      Started:      Tue, 01 Dec 2026 03:39:26 +0000
+    Last State:     Terminated
+      Reason:       Unknown
+      Exit Code:    255
+      Started:      Mon, 30 Nov 2026 14:38:06 +0000
+      Finished:     Tue, 01 Dec 2026 03:37:43 +0000
+    Ready:          True
+    Restart Count:  3
+    Limits:
+      cpu:     100m
+      memory:  64Mi
+    Requests:
+      cpu:        20m
+      memory:     32Mi
+    Liveness:     http-get http://:9093/-/healthy delay=10s timeout=1s period=15s #success=1 #failure=3
+    Readiness:    http-get http://:9093/-/ready delay=5s timeout=1s period=10s #success=1 #failure=3
+    Environment:  <none>
+    Mounts:
+      /etc/alertmanager from config (rw)
+      /etc/alertmanager/secrets from secret (ro)
+      /var/run/secrets/kubernetes.io/serviceaccount from kube-api-access-bggtc (ro)
+Conditions:
+  Type                        Status
+  PodReadyToStartContainers   True 
+  Initialized                 True 
+  Ready                       True 
+  ContainersReady             True 
+  PodScheduled                True 
+Volumes:
+  config:
+--
+Events:
+  Type     Reason          Age                 From     Message
+  ----     ------          ----                ----     -------
+  Warning  Unhealthy       12h (x7 over 13h)   kubelet  spec.containers{alertmanager}: Liveness probe failed: Get "http://192.168.220.109:9093/-/healthy": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy       11h (x10 over 13h)  kubelet  spec.containers{alertmanager}: Readiness probe failed: Get "http://192.168.220.109:9093/-/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Normal   SandboxChanged  16m (x2 over 17m)   kubelet  Pod sandbox changed, it will be killed and re-created.
+  Normal   Pulled          16m                 kubelet  spec.containers{alertmanager}: Container image "quay.io/prometheus/alertmanager:v0.35.0" already present on machine and can be accessed by the pod
+  Normal   Created         16m                 kubelet  spec.containers{alertmanager}: Container created
+  Normal   Started         16m                 kubelet  spec.containers{alertmanager}: Container started
+  Warning  Unhealthy       9m9s (x6 over 15m)  kubelet  spec.containers{alertmanager}: Readiness probe failed: Get "http://192.168.220.91:9093/-/ready": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy       9m (x4 over 15m)    kubelet  spec.containers{alertmanager}: Liveness probe failed: Get "http://192.168.220.91:9093/-/healthy": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+--- kubectl describe sentinel-monitoring/grafana ---
+    State:          Running
+      Started:      Tue, 01 Dec 2026 03:54:44 +0000
+    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Tue, 01 Dec 2026 03:49:33 +0000
+      Finished:     Tue, 01 Dec 2026 03:54:43 +0000
+    Ready:          False
+    Restart Count:  19
+    Limits:
+      cpu:     200m
+      memory:  256Mi
+    Requests:
+      cpu:      50m
+      memory:   128Mi
+    Liveness:   http-get http://:3000/api/health delay=30s timeout=1s period=20s #success=1 #failure=3
+    Readiness:  http-get http://:3000/api/health delay=10s timeout=1s period=15s #success=1 #failure=3
+    Startup:    http-get http://:3000/api/health delay=0s timeout=1s period=5s #success=1 #failure=60
+    Environment:
+      GF_SECURITY_ADMIN_USER:      admin
+      GF_SECURITY_ADMIN_PASSWORD:  <set to the key 'admin-password' in secret 'grafana-secret'>  Optional: false
+      GF_USERS_ALLOW_SIGN_UP:      false
+      GF_SERVER_HTTP_ADDR:         0.0.0.0
+      GF_SERVER_HTTP_PORT:         3000
+    Mounts:
+      /etc/grafana/provisioning/dashboards from dashboards-provider (rw)
+      /etc/grafana/provisioning/datasources from datasources (rw)
+      /var/lib/grafana/dashboards/sentinel-data-storage.json from d-data-storage (rw,path="sentinel-data-storage.json")
+      /var/lib/grafana/dashboards/sentinel-inference-api.json from d-inference-api (rw,path="sentinel-inference-api.json")
+      /var/lib/grafana/dashboards/sentinel-mlops-pipelines.json from d-mlops-pipelines (rw,path="sentinel-mlops-pipelines.json")
+      /var/lib/grafana/dashboards/sentinel-slo-burn-rates.json from d-slo-burn-rates (rw,path="sentinel-slo-burn-rates.json")
+--
+Events:
+  Type     Reason          Age                  From     Message
+  ----     ------          ----                 ----     -------
+  Warning  Unhealthy       12h (x2 over 12h)    kubelet  spec.containers{grafana}: Liveness probe failed: Get "http://192.168.220.127:3000/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy       12h (x2 over 12h)    kubelet  spec.containers{grafana}: Readiness probe failed: Get "http://192.168.220.127:3000/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Normal   Killing         12h                  kubelet  spec.containers{grafana}: Container grafana failed liveness probe, will be restarted
+  Warning  Unhealthy       12h                  kubelet  spec.containers{grafana}: Readiness probe failed: Get "http://192.168.220.127:3000/api/health": dial tcp 192.168.220.127:3000: connect: connection refused
+  Normal   Created         12h (x10 over 13h)   kubelet  spec.containers{grafana}: Container created
+  Normal   Started         12h (x10 over 13h)   kubelet  spec.containers{grafana}: Container started
+  Normal   Pulled          12h (x10 over 13h)   kubelet  spec.containers{grafana}: Container image "grafana/grafana:13.3.1" already present on machine and can be accessed by the pod
+  Warning  Unhealthy       11h (x745 over 13h)  kubelet  spec.containers{grafana}: Startup probe failed: Get "http://192.168.220.127:3000/api/health": dial tcp 192.168.220.127:3000: connect: connection refused
+  Normal   Killing         11h (x12 over 13h)   kubelet  spec.containers{grafana}: Container grafana failed startup probe, will be restarted
+  Normal   SandboxChanged  16m (x3 over 17m)    kubelet  Pod sandbox changed, it will be killed and re-created.
+  Warning  Unhealthy       15m                  kubelet  spec.containers{grafana}: Startup probe failed: Get "http://192.168.220.90:3000/api/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+  Warning  Unhealthy       71s (x178 over 16m)  kubelet  spec.containers{grafana}: Startup probe failed: Get "http://192.168.220.90:3000/api/health": dial tcp 192.168.220.90:3000: connect: connection refused
+  Normal   Killing         66s (x3 over 11m)    kubelet  spec.containers{grafana}: Container grafana failed startup probe, will be restarted
+  Normal   Pulled          54s (x4 over 16m)    kubelet  spec.containers{grafana}: Container image "grafana/grafana:13.3.1" already present on machine and can be accessed by the pod
+  Normal   Created         54s (x4 over 16m)    kubelet  spec.containers{grafana}: Container created
+  Normal   Started         53s (x4 over 16m)    kubelet  spec.containers{grafana}: Container started
+
+=== Prometheus PodOOMKilled / firing alerts ===
+{
+    "status": "success",
+    "data": {
+        "alerts": [
+            {
+                "labels": {
+                    "alertname": "ArgoCDOutOfSync",
+                    "autosync_enabled": "true",
+                    "dest_namespace": "sentinel-serving",
+                    "dest_server": "https://kubernetes.default.svc",
+                    "health_status": "Missing",
+                    "instance": "argocd-metrics.argocd.svc.cluster.local:8082",
+                    "job": "argocd-application-controller",
+                    "name": "sentinel-platform",
+                    "namespace": "argocd",
+                    "phase": "Succeeded",
+                    "project": "default",
+                    "repo": "https://github.com/abdulrehman1978/sentinel",
+                    "severity": "warning",
+                    "sync_status": "Unknown"
+                },
+                "annotations": {
+                    "runbook_url": "https://github.com/Abdulrehman1978/sentinel/blob/main/docs/runbooks/ArgoCDOutOfSync.md",
+                    "summary": "Argo CD application sentinel-platform is OutOfSync"
+                },
+                "state": "firing",
+                "activeAt": "2026-12-01T03:40:46.617281948Z",
+                "value": "1e+00"
+            }
+        ]
+    }
+}

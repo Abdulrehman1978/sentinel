@@ -104,11 +104,11 @@ spec:
               name: http
           resources:
             requests:
-              cpu: 20m
-              memory: 32Mi
-            limits:
-              cpu: 100m
+              cpu: 50m
               memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
           volumeMounts:
             - name: config
               mountPath: /etc/alertmanager
@@ -121,12 +121,14 @@ spec:
               port: 9093
             initialDelaySeconds: 10
             periodSeconds: 15
+            timeoutSeconds: 3
           readinessProbe:
             httpGet:
               path: /-/ready
               port: 9093
             initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 3
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: false
