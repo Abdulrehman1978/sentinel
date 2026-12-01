@@ -23,8 +23,8 @@ kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c "CREA
 AIRFLOW_CONN=$(kubectl get secret airflow-credentials -n sentinel-mlops -o jsonpath='{.data.AIRFLOW__DATABASE__SQL_ALCHEMY_CONN}' 2>/dev/null | base64 -d || true)
 if [ -n "$AIRFLOW_CONN" ]; then
     AIRFLOW_PW=$(echo "$AIRFLOW_CONN" | sed -E 's/.*:\/\/airflow_user:([^@]+)@.*/\1/')
-    kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -tc "SELECT 1 FROM pg_roles WHERE rolname = 'airflow_user'" | grep -q 1 || \
-    kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c "CREATE ROLE airflow_user WITH LOGIN PASSWORD '$AIRFLOW_PW';"
+    kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c \
+      "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'airflow_user') THEN CREATE ROLE airflow_user WITH LOGIN PASSWORD '$AIRFLOW_PW'; ELSE ALTER ROLE airflow_user WITH PASSWORD '$AIRFLOW_PW'; END IF; END \$\$;"
     kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -tc "SELECT 1 FROM pg_database WHERE datname = 'sentinel_airflow'" | grep -q 1 || \
     kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c "CREATE DATABASE sentinel_airflow OWNER airflow_user;"
     kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c "GRANT ALL PRIVILEGES ON DATABASE sentinel_airflow TO airflow_user;"
@@ -37,7 +37,7 @@ if [ -n "$SIM_DB_URL" ]; then
     kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c \
       "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'label_writer') THEN CREATE ROLE label_writer WITH LOGIN PASSWORD '$LABEL_PW'; ELSE ALTER ROLE label_writer WITH PASSWORD '$LABEL_PW'; END IF; END \$\$;"
     kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c \
-      "GRANT CONNECT ON DATABASE sentinel TO label_writer; GRANT USAGE ON SCHEMA public TO label_writer; GRANT SELECT (request_id), UPDATE (actual_label, label_arrived_at) ON prediction_logs TO label_writer;"
+      "GRANT CONNECT ON DATABASE sentinel TO label_writer; GRANT USAGE ON SCHEMA public TO label_writer; DO \$\$ BEGIN IF to_regclass('public.prediction_logs') IS NOT NULL THEN GRANT SELECT (request_id), UPDATE (label, labeled_at) ON prediction_logs TO label_writer; END IF; END \$\$;"
 fi
 
 DRIFT_DB_URL=$(kubectl get secret drift-monitor-db-secret -n sentinel-monitoring -o jsonpath='{.data.SENTINEL_DRIFT_DATABASE_URL}' 2>/dev/null | base64 -d || true)
@@ -46,7 +46,7 @@ if [ -n "$DRIFT_DB_URL" ]; then
     kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c \
       "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'drift_reader') THEN CREATE ROLE drift_reader WITH LOGIN PASSWORD '$DRIFT_PW'; ELSE ALTER ROLE drift_reader WITH PASSWORD '$DRIFT_PW'; END IF; END \$\$;"
     kubectl exec -n sentinel-data "$PG_POD" -- psql -U sentinel -d sentinel -c \
-      "GRANT CONNECT ON DATABASE sentinel TO drift_reader; GRANT USAGE ON SCHEMA public TO drift_reader; GRANT SELECT ON prediction_logs TO drift_reader;"
+      "GRANT CONNECT ON DATABASE sentinel TO drift_reader; GRANT USAGE ON SCHEMA public TO drift_reader; ALTER DEFAULT PRIVILEGES FOR ROLE sentinel IN SCHEMA public GRANT SELECT ON TABLES TO drift_reader; DO \$\$ BEGIN IF to_regclass('public.prediction_logs') IS NOT NULL THEN GRANT SELECT ON prediction_logs TO drift_reader; END IF; END \$\$;"
 fi
 
 RETRAIN_DB_URL=$(kubectl get secret retrain-orchestrator-secret -n sentinel-mlops -o jsonpath='{.data.SENTINEL_RETRAIN_DATABASE_URL}' 2>/dev/null | base64 -d || true)

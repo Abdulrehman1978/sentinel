@@ -139,7 +139,7 @@ groups:
 
       # 10. Model Quality Degraded (rolling PR-AUC below floor with sufficient label coverage)
       - alert: ModelQualityDegraded
-        expr: sentinel_drift_rolling_pr_auc < 0.70 and sentinel_drift_label_coverage > 0.2
+        expr: sentinel_rolling_pr_auc < 0.70 and sentinel_label_coverage > 0.2
         for: 2m
         labels:
           severity: critical

@@ -87,7 +87,7 @@ class DelayedLabelEmitter:
                 await conn.execute(
                     """
                     UPDATE prediction_logs
-                    SET actual_label = $1, label_arrived_at = NOW()
+                    SET label = $1, labeled_at = NOW()
                     WHERE request_id = $2
                     """,
                     actual_label,
