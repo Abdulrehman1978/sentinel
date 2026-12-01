@@ -1,4 +1,4 @@
-.PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train cluster-up cluster-down cluster-reset load-images test-netpol k8s-dev verify-gitops bootstrap
+.PHONY: help doctor install lint format test up down demo loadtest chaos docs clean storage-up storage-down train cluster-up cluster-down cluster-reset load-images scale-down-optional scale-up-optional test-netpol k8s-dev verify-gitops bootstrap
 
 SHELL := /usr/bin/env bash
 export PATH := $(HOME)/.local/bin:$(PATH)
@@ -98,6 +98,12 @@ verify-gitops:
 
 k8s-dev:
 	@kubectl apply -k infra/k8s/overlays/dev
+
+scale-down-optional:
+	@kubectl -n sentinel-monitoring scale deployment/grafana deployment/alertmanager deployment/kube-state-metrics --replicas=0
+
+scale-up-optional:
+	@kubectl -n sentinel-monitoring scale deployment/grafana deployment/alertmanager deployment/kube-state-metrics --replicas=1
 
 up: cluster-up
 

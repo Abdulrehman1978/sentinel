@@ -1,7 +1,7 @@
 # Phase 6 Closeout Audit Report — Observability, SLOs & Incident Readiness
 
-**Date:** 2026-11-29  
-**Git SHA (Cluster):** `abb666c` (with PRs #37, #38, #39, #40 open for review/merge)  
+**Date:** 2026-11-29 (Updated 2026-12-01)  
+**Git SHA (Cluster):** `ed2cae4` (PRs #37, #38, #39, #40, #41 merged to `main`)  
 **Environment:** Kind `v1.36.1` (`sentinel`) on WSL2 `Ubuntu-24.04` (`HOME=/home/abdulrehman`)
 
 ---
@@ -12,15 +12,15 @@
 |---|---|---|
 | Argo CD `verify-gitops` (`Synced` & `Healthy`) | **PASS** | [cluster_observability_and_security.txt](../../results/phase6/cluster_observability_and_security.txt) |
 | Old `minioadmin` credentials rejected | **PASS** | [cluster_observability_and_security.txt](../../results/phase6/cluster_observability_and_security.txt) |
-| `inference-api` cgroups (`memory.current` & `anon`) | **PASS** (`228,995,072` B / `215,027,712` B) | [cluster_observability_and_security.txt](../../results/phase6/cluster_observability_and_security.txt) |
+| `inference-api` cgroups (`memory.current` & `anon`) | **PARTIAL** (`228,995,072` B / `215,027,712` B; full-cluster `anon` gate w/ Phase 7 workloads pending) | [cluster_observability_and_security.txt](../../results/phase6/cluster_observability_and_security.txt) |
 | Prometheus TSDB series count | **PASS** (`18,226` series, `2,495` label pairs) | [cluster_observability_and_security.txt](../../results/phase6/cluster_observability_and_security.txt) |
 | Prometheus targets (10/10 up incl. 3 Argo CD + MinIO) | **PASS** | [cluster_observability_and_security.txt](../../results/phase6/cluster_observability_and_security.txt) |
 | Loaded alert rules (8/8 rules, 8/8 runbooks w/ `runbook_url`) | **PASS** | [cluster_observability_and_security.txt](../../results/phase6/cluster_observability_and_security.txt) |
 | Traffic generator + Prometheus RED & Argo CD queries | **PASS** | [traffic_and_dashboards.txt](../../results/phase6/traffic_and_dashboards.txt) |
 | Alertmanager → `alert-logger` test alert (`Phase6SmokeTestAlert`) | **PASS** (`HTTP 200`, JSON log, counter `1.0`) | [alertmanager_to_logger.txt](../../results/phase6/alertmanager_to_logger.txt) |
 | Timeout fault (`fault-availability`, 1 ms) w/ timestamps | **PASS** (`{200: 7, 504: 143}`, `InferenceAvailabilityBurnRateFast` fired) | [fault_availability_timestamps.txt](../../results/phase6/fault_availability_timestamps.txt) |
-| CPU-throttle calibration (`fault-latency`, 35m CPU @ 30/40/50 RPS) | **PASS** (`p95=485.03ms / 206.30ms / 213.81ms`) | [cpu_throttle_calibration.txt](../../results/phase6/cpu_throttle_calibration.txt) |
-| Airflow KPO training pod w/ fail-closed `s3-credentials` | **PASS** (`retrain-candidate-pod-ekehm9ff` `Completed`) | [kpo_retraining_evidence.txt](../../results/phase6/kpo_retraining_evidence.txt) |
+| CPU-throttle calibration (`fault-latency`, 35m CPU @ 30/40/50 RPS) | **PARTIAL** (invalidated: unthrottled p50 197ms > throttled 132ms; redone in Phase 7 via in-cluster loadgen + Prometheus histograms) | [cpu_throttle_calibration.txt](../../results/phase6/cpu_throttle_calibration.txt) |
+| Airflow KPO training pod w/ fail-closed `s3-credentials` | **PARTIAL** (6/8 gates passed; Gates 7–8 failed on `git_unknown_sha`; 8/8 run redone in Phase 7) | [kpo_retraining_evidence.txt](../../results/phase6/kpo_retraining_evidence.txt) |
 
 ---
 

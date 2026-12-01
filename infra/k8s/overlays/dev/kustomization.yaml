@@ -7,3 +7,9 @@ resources:
 images:
   - name: ghcr.io/abdulrehman1978/sentinel-inference-api
     newTag: d1881fc
+  - name: ghcr.io/abdulrehman1978/sentinel-traffic-simulator
+    newTag: ed2cae4
+  - name: ghcr.io/abdulrehman1978/sentinel-drift-monitor
+    newTag: ed2cae4
+  - name: ghcr.io/abdulrehman1978/sentinel-retrain-orchestrator
+    newTag: ed2cae4

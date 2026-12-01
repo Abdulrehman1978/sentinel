@@ -94,7 +94,7 @@ def build_retraining_dag(dag_id: str, description: str, tags: list[str]) -> DAG:
                     ),
                 ),
                 k8s.V1EnvVar(
-                    name="GIT_COMMIT_SHA",
+                    name="SENTINEL_DAG_GIT_COMMIT_SHA",
                     value="{{ dag_run.conf.get('git_commit_sha', '') }}",
                 ),
             ],
@@ -106,8 +106,6 @@ def build_retraining_dag(dag_id: str, description: str, tags: list[str]) -> DAG:
                 "{{ dag_run.conf.get('data_path', 's3://sentinel-dvc/data/paysim.csv') }}",
                 "--output-dir",
                 "/app/results",
-                "--git-sha",
-                "{{ dag_run.conf.get('git_commit_sha', '') }}",
                 "--register-challenger",
             ],
             container_resources=k8s.V1ResourceRequirements(

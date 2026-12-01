@@ -16,6 +16,15 @@ fi
 TRAINING_IMAGE=$(grep -E 'DEFAULT_TRAINING_IMAGE\s*=' pipelines/dags/retrain_and_gate.py | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
 ALERT_LOGGER_IMAGE=$(grep -E 'image:\s*ghcr.io/.*/sentinel-alert-logger:' infra/k8s/base/monitoring/alert-logger.yaml | head -n1 | awk '{print $2}')
 
+dev_tag_for() {
+    local img="$1"
+    awk -v img="$img" '$0 ~ img {found=1; next} found && /newTag:/ {print $2; exit}' infra/k8s/overlays/dev/kustomization.yaml
+}
+
+TRAFFIC_SIM_IMAGE="ghcr.io/abdulrehman1978/sentinel-traffic-simulator:$(dev_tag_for sentinel-traffic-simulator)"
+DRIFT_MONITOR_IMAGE="ghcr.io/abdulrehman1978/sentinel-drift-monitor:$(dev_tag_for sentinel-drift-monitor)"
+RETRAIN_ORCH_IMAGE="ghcr.io/abdulrehman1978/sentinel-retrain-orchestrator:$(dev_tag_for sentinel-retrain-orchestrator)"
+
 load_or_build() {
     local image="$1"
     local dockerfile="$2"
@@ -35,5 +44,15 @@ fi
 if [ -n "${ALERT_LOGGER_IMAGE}" ]; then
     load_or_build "${ALERT_LOGGER_IMAGE}" "services/alert-logger/Dockerfile"
 fi
+for pair in \
+    "${TRAFFIC_SIM_IMAGE}|services/traffic-simulator/Dockerfile" \
+    "${DRIFT_MONITOR_IMAGE}|services/drift-monitor/Dockerfile" \
+    "${RETRAIN_ORCH_IMAGE}|services/retrain-orchestrator/Dockerfile"; do
+    img="${pair%%|*}"
+    df="${pair##*|}"
+    if [ -n "${img}" ] && [ "${img##*:}" != "" ]; then
+        load_or_build "${img}" "${df}"
+    fi
+done
 
 echo "[PASS] Dev images loaded into kind '${CLUSTER_NAME}'."
