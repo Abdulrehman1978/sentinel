@@ -45,3 +45,9 @@ The fallback to Prefect is triggered if:
 
 ## Plain English Summary
 We chose Apache Airflow because it is the most widely used workflow orchestrator in enterprise data and MLOps platforms. Because Airflow can consume significant memory, we configure it in a lean LocalExecutor setup with all unnecessary examples and background services disabled. We treat our memory footprint as a target to be measured and verified during Phase 5, retaining Prefect as an approved fallback if Airflow proves too heavy for a 16 GB laptop.
+
+## Phase 6 Cluster Memory Gate Measurement (2026-11-29, SHA `ec02152`)
+Measured in `results/phase6/cluster_memory_gate.txt` with the full Phase 6 stack running (Argo CD, Postgres, MinIO, MLflow, Airflow, Prometheus with 18,226 TSDB series, Alertmanager, Grafana, kube-state-metrics, statsd-exporter, alert-logger, inference-api):
+- **`docker stats --no-stream` (`sentinel-control-plane`):** `5.279 GiB / 9.714 GiB` (`54.35%`)
+- **Kind node cgroup v2:** `memory.current = 6,687,670,272` bytes (~`6.23 GiB`, includes page cache), `anon = 3,739,222,016` bytes (~`3.48 GiB`).
+- **Verdict:** Cluster anonymous memory (`3.48 GiB`) sits well within the 16 GB laptop budget, leaving headroom for Phase 7 services (`traffic-simulator`, `drift-monitor`, `retrain-orchestrator`).

@@ -1,0 +1,66 @@
+Date: 2026-11-29T11:34:38Z
+Git SHA: abb666cb03e14b686bd1a0b17d346d4f7a7096a6
+Environment: Kind v1.36.1 in WSL2 Ubuntu-24.04
+Command: concurrent asyncio/thread load generator against http://127.0.0.1:8000/v1/predict
+
+Baseline target=30 RPS (5s, n=150): codes={200: 134, 0: 16} p50=270.14ms p95=5005.59ms p99=5009.44ms
+Baseline target=40 RPS (5s, n=200): codes={200: 200} p50=196.95ms p95=274.39ms p99=294.84ms
+Baseline target=50 RPS (5s, n=250): codes={200: 250} p50=199.94ms p95=517.92ms p99=560.13ms
+
+=== Prometheus RED & Delivery Query Evidence ===
+Query: sum(rate(sentinel_http_requests_total{route="/v1/predict"}[1m]))
+[
+  {
+    "metric": {},
+    "value": [
+      1795952121.591,
+      "11.742048629299807"
+    ]
+  }
+]
+Query: histogram_quantile(0.95, sum by (le) (rate(sentinel_request_duration_seconds_bucket{route="/v1/predict"}[1m])))
+[
+  {
+    "metric": {},
+    "value": [
+      1795952121.628,
+      "0.4556491255356682"
+    ]
+  }
+]
+Query: sum by (decision) (sentinel_predictions_total)
+[
+  {
+    "metric": {
+      "decision": "FRAUD"
+    },
+    "value": [
+      1795952121.648,
+      "592"
+    ]
+  }
+]
+Query: argocd_app_info
+[
+  {
+    "metric": {
+      "__name__": "argocd_app_info",
+      "autosync_enabled": "true",
+      "dest_namespace": "sentinel-serving",
+      "dest_server": "https://kubernetes.default.svc",
+      "health_status": "Healthy",
+      "instance": "argocd-metrics.argocd.svc.cluster.local:8082",
+      "job": "argocd-application-controller",
+      "name": "sentinel-platform",
+      "namespace": "argocd",
+      "phase": "Succeeded",
+      "project": "default",
+      "repo": "https://github.com/abdulrehman1978/sentinel",
+      "sync_status": "Synced"
+    },
+    "value": [
+      1795952121.676,
+      "1"
+    ]
+  }
+]

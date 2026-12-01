@@ -1,0 +1,50 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "title": "Sentinel - Inference Service RED",
+  "uid": "sentinel-inference-red",
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Rate: HTTP Requests/s by Route & Status",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "sum by (route, status_code) (rate(sentinel_http_requests_total[5m]))", "legendFormat": "{{route}} - {{status_code}}"}
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Errors: 5xx HTTP Error Ratio (5m)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"expr": "sum(rate(sentinel_http_requests_total{status_code=~\"5..\"}[5m])) / sum(rate(sentinel_http_requests_total[5m]))", "legendFormat": "5xx Ratio"}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Duration: /v1/predict P50 / P95 / P99 Latency (s)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "histogram_quantile(0.50, sum by (le) (rate(sentinel_request_duration_seconds_bucket{route=\"/v1/predict\"}[5m])))", "legendFormat": "P50"},
+        {"expr": "histogram_quantile(0.95, sum by (le) (rate(sentinel_request_duration_seconds_bucket{route=\"/v1/predict\"}[5m])))", "legendFormat": "P95"},
+        {"expr": "histogram_quantile(0.99, sum by (le) (rate(sentinel_request_duration_seconds_bucket{route=\"/v1/predict\"}[5m])))", "legendFormat": "P99"}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Async Prediction Log Queue Depth & Dropped Logs",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"expr": "sentinel_prediction_log_queue_depth", "legendFormat": "Queue Depth"},
+        {"expr": "rate(sentinel_predictions_logging_dropped_total[5m])", "legendFormat": "Dropped/s"}
+      ]
+    }
+  ]
+}

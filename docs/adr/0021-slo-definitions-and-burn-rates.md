@@ -203,6 +203,10 @@ auditable, and easily reverted by Argo sync.
 requests exceed 100 ms. At 50m CPU limit, latency may only increase to 20–30 ms. Use
 30–40m CPU limit at 30–50 RPS. Record exact thresholds in the latency runbooks.
 
+**Measured Phase 6 Footprint & Calibration Notes (2026-11-29):**
+- **Prometheus TSDB Series & 10-Day Storage Estimate:** Measured `18,226` active series, `2,495` label pairs, and `65,295` head chunks at 15s scrape interval (`results/phase6/cluster_observability_and_security.txt`). At ~1.5–2.5 bytes/sample and ~1,200 samples/s across 18.2k series, 10-day retention requires ~`200–350 MiB` on disk, fitting comfortably within the `10 GiB` `sentinel-prometheus-pv`.
+- **Alert Lifecycle & Calibration Status:** `InferenceAvailabilityBurnRateFast` fired during the 1 ms timeout fault (`11:38:31Z`) and resolved after reverting to `dev` (`results/phase6/cluster_memory_gate.txt`). `InferenceLatencyP95BurnRateFast` firing under a sustained multi-minute run remains **unproven** in Phase 6 (only indicative 5s bursts were executed at 30/40/50 RPS under 35m CPU, where 30 RPS overlapped the rollout). Additionally, `SENTINEL_RATE_LIMIT` (`1000/minute`) in `dev` must be lifted for Phase 9 sustained load tests.
+
 ---
 
 ## Consequences

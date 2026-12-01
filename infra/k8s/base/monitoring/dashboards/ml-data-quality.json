@@ -1,0 +1,49 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "title": "Sentinel - ML & Data Quality",
+  "uid": "sentinel-ml-data-quality",
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Predictions by Decision & Model Version (5m rate)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "sum by (decision, model_version) (rate(sentinel_predictions_total[5m]))", "legendFormat": "{{decision}} (v{{model_version}})"}
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Feature Null / Out-of-Range Anomalies (5m rate)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"expr": "sum by (feature) (rate(sentinel_feature_anomalies_total[5m]))", "legendFormat": "{{feature}}"}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "[Phase 7 - Planned] Evidently Feature Drift Share & Rolling PR-AUC",
+      "type": "timeseries",
+      "description": "No data until Phase 7 deploys services/drift-monitor.",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "sentinel_drift_share", "legendFormat": "Drifted Feature Share (Phase 7)"},
+        {"expr": "sentinel_rolling_pr_auc", "legendFormat": "Rolling PR-AUC (Phase 7)"}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Airflow DAG Task Duration (StatsD)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"expr": "airflow_dagrun_duration_success", "legendFormat": "{{dag_id}}"}
+      ]
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "title": "Sentinel - Platform Health",
+  "uid": "sentinel-platform-health",
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Container CPU Usage (cores)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{namespace=~\"sentinel-.*|argocd\",container!=\"\"}[5m]))", "legendFormat": "{{namespace}}/{{pod}}"}
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Container Working Set Memory (MiB)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"expr": "sum by (namespace, pod) (container_memory_working_set_bytes{namespace=~\"sentinel-.*|argocd\",container!=\"\"}) / 1048576", "legendFormat": "{{namespace}}/{{pod}}"}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Pod Restarts (15m increase)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "sum by (namespace, pod) (increase(kube_pod_container_status_restarts_total{namespace=~\"sentinel-.*\"}[15m]))", "legendFormat": "{{namespace}}/{{pod}}"}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "MinIO S3 Storage Usage (MiB) & Traffic",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"expr": "minio_cluster_capacity_usable_free_bytes / 1048576", "legendFormat": "MinIO Free (MiB)"},
+        {"expr": "minio_cluster_usage_total_bytes / 1048576", "legendFormat": "MinIO Used (MiB)"},
+        {"expr": "rate(minio_s3_requests_incoming_total[5m])", "legendFormat": "S3 Requests/s"}
+      ]
+    }
+  ]
+}

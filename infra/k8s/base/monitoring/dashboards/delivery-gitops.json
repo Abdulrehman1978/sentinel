@@ -1,0 +1,48 @@
+{
+  "annotations": {"list": []},
+  "editable": false,
+  "title": "Sentinel - Delivery & GitOps",
+  "uid": "sentinel-delivery-gitops",
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "title": "Argo CD Application Sync & Health Status",
+      "type": "stat",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "targets": [
+        {"expr": "argocd_app_info", "legendFormat": "{{name}} ({{sync_status}}/{{health_status}})"}
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Argo CD Sync Operations (1h increase)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "targets": [
+        {"expr": "sum by (name, phase) (increase(argocd_app_sync_total[1h]))", "legendFormat": "{{name}} - {{phase}}"}
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Argo CD Reconciliation P95 Latency (s)",
+      "type": "timeseries",
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8},
+      "targets": [
+        {"expr": "histogram_quantile(0.95, sum by (le) (rate(argocd_app_reconcile_bucket[5m])))", "legendFormat": "Reconcile P95"}
+      ]
+    },
+    {
+      "id": 4,
+      "title": "[Phase 8 - Planned] Argo Rollouts Canary Weight & Automated Retrains",
+      "type": "timeseries",
+      "description": "No data until Phase 8 deploys Argo Rollouts and retrain-orchestrator.",
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8},
+      "targets": [
+        {"expr": "sentinel_retrain_triggers_total", "legendFormat": "Retrain Triggers (Phase 8)"}
+      ]
+    }
+  ]
+}
