@@ -1,0 +1,50 @@
+        "threshold": "100.0",
+        "details": "P50: 0.75 ms, P95: 0.90 ms, P99: 1.14 ms over 500 single-row requests in training pod cgroup (AMD64 Linux, CPU limit: 1000m, memory limit: 3072Mi). Evaluates in-pod booster inference latency distinct from serving API overhead (P95 SLO <= 100.0 ms)"
+      },
+      {
+        "gate_number": 4,
+        "gate_name": "Training Data Contract",
+        "passed": true,
+        "observed_value": "100.0",
+        "threshold": "100.0",
+        "details": "Great Expectations suite passed: 100.0% (15/15 passed). Failures: None"
+      },
+      {
+        "gate_number": 5,
+        "gate_name": "Training Reproducibility",
+        "passed": true,
+        "observed_value": "0.0",
+        "threshold": "1e-05",
+        "details": "Max absolute probability difference: 0.00e+00 (Required: <= 1.00e-05). Deterministic training with identical seed reproduces identical tree outputs."
+      },
+      {
+        "gate_number": 6,
+        "gate_name": "Slice Performance Equity",
+        "passed": true,
+        "observed_value": "{'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9677, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9897, 'amount_band=low': 0.9816, 'amount_band=mid': 0.9554, 'amount_band=high': 0.9905}",
+        "threshold": "{'floor': 0.7, 'max_degradation': 0.05}",
+        "details": "Slice results: {'type=PAYMENT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_OUT': 0.9677, 'type=DEBIT': 'SKIPPED (N_pos=0 < 30)', 'type=CASH_IN': 'SKIPPED (N_pos=0 < 30)', 'type=TRANSFER': 0.9897, 'amount_band=low': 0.9816, 'amount_band=mid': 0.9554, 'amount_band=high': 0.9905}. Violations: None"
+      },
+      {
+        "gate_number": 7,
+        "gate_name": "Artifact Completeness",
+        "passed": false,
+        "observed_value": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash', 'model_checksum', 'checksum_storage_source']",
+        "threshold": "['signature', 'input_example', 'shap_summary_path', 'git_sha', 'dataset_hash', 'environment_lock', 'holdout_hash']",
+        "details": "Present: 6/7. Missing required artifacts: ['valid_git_sha (placeholder rejected)']"
+      },
+      {
+        "gate_number": 8,
+        "gate_name": "Model Format & Security",
+        "passed": false,
+        "observed_value": "{'format': 'lightgbm_text', 'checksum': 'dbbf2fba2bc467c8075a2aef10c523425b02bf8b9bc2f033c975b3c81b6f8711', 'git_sha': 'unknown', 'git_dirty': False}",
+        "threshold": "{'allowed_formats': ['xgboost_json', 'xgboost_ubj', 'lightgbm_text', 'lightgbm_binary'], 'git_dirty': False, 'valid_git_sha': True}",
+        "details": "Security check failed: Invalid or placeholder Git commit SHA (git_unknown_sha)."
+      }
+    ]
+  }
+}
+--- AUDIT MANIFEST JSON END (phase5_passing.json) ---
+
+🏃 View run retrain_candidate_passing at: http://mlflow.sentinel-mlops.svc.cluster.local:5000/#/experiments/0/runs/0d4c25fe86f9480880f960a919925827
+🧪 View experiment at: http://mlflow.sentinel-mlops.svc.cluster.local:5000/#/experiments/0

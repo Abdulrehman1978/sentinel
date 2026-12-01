@@ -3,32 +3,8 @@ name: CI
 on:
   push:
     branches: [main, "feat/*", "feat/**", "demo/*", "demo/**"]
-    paths:
-      - "services/**"
-      - "pipelines/**"
-      - "tests/**"
-      - "infra/**"
-      - "Dockerfile*"
-      - ".dockerignore"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/**"
-      - ".trivyignore"
-      - ".checkov.yaml"
   pull_request:
     branches: [main, "feat/*", "feat/**"]
-    paths:
-      - "services/**"
-      - "pipelines/**"
-      - "tests/**"
-      - "infra/**"
-      - "Dockerfile*"
-      - ".dockerignore"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/**"
-      - ".trivyignore"
-      - ".checkov.yaml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -38,6 +14,55 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect Changed Paths
+    runs-on: ubuntu-24.04
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+      manifests: ${{ steps.filter.outputs.manifests }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Classify changed files
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "manifests=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          echo "Changed files:"
+          echo "$CHANGED"
+          if echo "$CHANGED" | grep -qE '^(services/|pipelines/|tests/|Dockerfile|\.dockerignore|pyproject\.toml|uv\.lock|\.github/workflows/ci\.yml)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$CHANGED" | grep -qE '^infra/'; then
+            echo "manifests=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "manifests=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  manifest-validation:
+    name: Kustomize Manifest Validation
+    needs: [changes]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate Kustomize overlays
+        run: |
+          kubectl kustomize infra/k8s/overlays/dev >/dev/null
+          kubectl kustomize infra/k8s/overlays/fault-availability >/dev/null
+          kubectl kustomize infra/k8s/overlays/fault-latency >/dev/null
+
   lint-and-types:
     name: Lint & Type Analysis
     runs-on: ubuntu-24.04
@@ -87,6 +112,7 @@ jobs:
       - name: Run unit test suite on sample fixture
         run: |
           uv run pytest tests/unit tests/skew services/inference-api/tests --cov --cov-fail-under=80
+          PYTHONPATH=services/traffic-simulator uv run pytest services/traffic-simulator/tests --cov=services/traffic-simulator/traffic_simulator --cov-fail-under=80
           PYTHONPATH=services/drift-monitor uv run pytest services/drift-monitor/tests --cov=services/drift-monitor/drift_monitor --cov-fail-under=80
           PYTHONPATH=services/retrain-orchestrator uv run pytest services/retrain-orchestrator/tests --cov=services/retrain-orchestrator/retrain_orchestrator --cov-fail-under=80
 
@@ -154,7 +180,8 @@ jobs:
 
   build-and-push:
     name: Container Build, Scan, SBOM & Push
-    needs: [lint-and-types, unit-tests, integration-tests, security-scan]
+    needs: [changes, manifest-validation, lint-and-types, unit-tests, integration-tests, security-scan]
+    if: github.ref == 'refs/heads/main' || needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -175,6 +202,7 @@ jobs:
           echo "IMAGE_NAME=ghcr.io/${OWNER}/sentinel-inference-api" >> $GITHUB_ENV
           echo "TRAINING_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-training" >> $GITHUB_ENV
           echo "ALERT_LOGGER_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-alert-logger" >> $GITHUB_ENV
+          echo "TRAFFIC_SIM_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-traffic-simulator" >> $GITHUB_ENV
           echo "DRIFT_MONITOR_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-drift-monitor" >> $GITHUB_ENV
           echo "RETRAIN_ORCH_IMAGE_NAME=ghcr.io/${OWNER}/sentinel-retrain-orchestrator" >> $GITHUB_ENV
 
@@ -195,8 +223,8 @@ jobs:
           file: services/inference-api/Dockerfile
           load: true
           tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=inference-api
+          cache-to: type=gha,mode=max,scope=inference-api
 
       - name: Build training container image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -207,8 +235,8 @@ jobs:
             GIT_COMMIT_SHA=${{ github.sha }}
           load: true
           tags: ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=training
+          cache-to: type=gha,mode=max,scope=training
 
       - name: Build alert logger container image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -217,6 +245,16 @@ jobs:
           file: services/alert-logger/Dockerfile
           load: true
           tags: ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha,scope=alert-logger
+          cache-to: type=gha,mode=max,scope=alert-logger
+
+      - name: Build traffic simulator container image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: services/traffic-simulator/Dockerfile
+          load: true
+          tags: ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -231,6 +269,8 @@ jobs:
           rm -rf /tmp/trivy-*
           trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }}
           rm -rf /tmp/trivy-*
+          trivy image --scanners vuln --exit-code 1 --severity HIGH,CRITICAL --ignorefile .trivyignore ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }}
+          rm -rf /tmp/trivy-*
 
       - name: Generate core SPDX SBOM with Syft (pinned v1.57.2)
         run: |
@@ -239,6 +279,7 @@ jobs:
           syft ${{ env.IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-inference-api-sbom.spdx.json
           syft ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-training-sbom.spdx.json
           syft ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-alert-logger-sbom.spdx.json
+          syft ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }} -o spdx-json=sentinel-traffic-simulator-sbom.spdx.json
 
       - name: Core Container Smoke Test & Prune
         run: |
@@ -274,15 +315,23 @@ jobs:
           curl -s -f http://localhost:8080/healthz
           docker stop alert-logger-smoke && docker rm alert-logger-smoke
 
+          docker run -d --name traffic-sim-smoke -p 8090:8090 ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }}
+          for i in {1..30}; do
+            if curl -s -f http://localhost:8090/healthz; then break; fi
+            sleep 1
+          done
+          curl -s -f http://localhost:8090/healthz
+          docker stop traffic-sim-smoke && docker rm traffic-sim-smoke
+
           if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ github.event_name }}" = "push" ]; then
             SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
-            for img in "${{ env.IMAGE_NAME }}" "${{ env.TRAINING_IMAGE_NAME }}" "${{ env.ALERT_LOGGER_IMAGE_NAME }}"; do
+            for img in "${{ env.IMAGE_NAME }}" "${{ env.TRAINING_IMAGE_NAME }}" "${{ env.ALERT_LOGGER_IMAGE_NAME }}" "${{ env.TRAFFIC_SIM_IMAGE_NAME }}"; do
               docker tag "${img}:${{ github.sha }}" "${img}:${SHORT_SHA}"
               docker push "${img}:${{ github.sha }}"
               docker push "${img}:${SHORT_SHA}"
             done
           fi
-          docker rmi -f ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} || true
+          docker rmi -f ${{ env.IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAINING_IMAGE_NAME }}:${{ github.sha }} ${{ env.ALERT_LOGGER_IMAGE_NAME }}:${{ github.sha }} ${{ env.TRAFFIC_SIM_IMAGE_NAME }}:${{ github.sha }} || true
           docker image prune -af || true
           df -h
 
@@ -328,6 +377,7 @@ jobs:
             sentinel-inference-api-sbom.spdx.json
             sentinel-training-sbom.spdx.json
             sentinel-alert-logger-sbom.spdx.json
+            sentinel-traffic-simulator-sbom.spdx.json
             sentinel-drift-monitor-sbom.spdx.json
             sentinel-retrain-orchestrator-sbom.spdx.json
 

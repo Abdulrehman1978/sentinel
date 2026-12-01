@@ -13,7 +13,11 @@ When pulling container images from GHCR into kind, three architectural options e
    Configure the GHCR container package visibility to Public, allowing unauthenticated image pulls (`imagePullPolicy: IfNotPresent`).
 
 ## Decision
-We adopt **Option C (Public Package Visibility on GHCR)** as the primary distribution strategy, with **Option A (`kind load`)** preserved strictly as an offline development shortcut.
+We adopt **Option C (Public Package Visibility on GHCR)** as the primary distribution strategy, with **Option A (`kind load`)** preserved strictly as an offline/dev shortcut.
+
+> [!NOTE]
+> **Dev Shortcut for Private/Unpublished GHCR Packages (`sentinel-alert-logger`, `sentinel-training`):**
+> When a GHCR package is not yet publicly pullable (returning `401 Unauthorized` to kubelet), load the locally built or pulled image directly into the kind node via `kind load docker-image ghcr.io/abdulrehman1978/<service>:<sha> --name sentinel`. Because `imagePullPolicy: IfNotPresent` only resolves tags already present in the node's containerd store, **this dev shortcut requires re-running `kind load docker-image` after every CI `[skip ci]` tag bump** until all GHCR packages are confirmed publicly pullable.
 
 ## Plain-English Explanation
 If kind relies on `kind load`, the GitOps self-healing loop breaks: when CI commits a new image tag to Git and Argo CD syncs the cluster, kind cannot fetch the new image because nobody ran `kind load` for that new commit, resulting in `ImagePullBackOff`. By setting the container image package to Public on GHCR, kind's containerd runtime pulls newly tagged images directly from the registry without authentication tokens.

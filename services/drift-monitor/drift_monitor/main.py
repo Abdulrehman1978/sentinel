@@ -71,12 +71,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         async with state["pool"].acquire() as conn:
             rows = await conn.fetch(
                 f"""
-                SELECT amount, oldbalance_org AS "oldbalanceOrg",
-                       oldbalance_dest AS "oldbalanceDest",
-                       tx_type AS type, fraud_probability, actual_label
+                SELECT (raw_features->>'amount')::double precision AS amount,
+                       (raw_features->>'oldbalanceOrg')::double precision AS "oldbalanceOrg",
+                       (raw_features->>'oldbalanceDest')::double precision AS "oldbalanceDest",
+                       (raw_features->>'type')::text AS type,
+                       score AS fraud_probability,
+                       label AS actual_label
                 FROM prediction_logs
-                WHERE created_at >= NOW() - INTERVAL '{cfg.window_minutes} minutes'
-                ORDER BY created_at DESC
+                WHERE "timestamp" >= NOW() - INTERVAL '{cfg.window_minutes} minutes'
+                ORDER BY "timestamp" DESC
                 LIMIT 5000
                 """
             )
@@ -92,11 +95,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with state["pool"].acquire() as conn:
                 rows = await conn.fetch(
                     """
-                    SELECT amount, oldbalance_org AS "oldbalanceOrg",
-                           oldbalance_dest AS "oldbalanceDest",
-                           tx_type AS type, fraud_probability
+                    SELECT (raw_features->>'amount')::double precision AS amount,
+                           (raw_features->>'oldbalanceOrg')::double precision AS "oldbalanceOrg",
+                           (raw_features->>'oldbalanceDest')::double precision AS "oldbalanceDest",
+                           (raw_features->>'type')::text AS type,
+                           score AS fraud_probability
                     FROM prediction_logs
-                    ORDER BY created_at ASC
+                    ORDER BY "timestamp" ASC
                     LIMIT 2000
                     """
                 )

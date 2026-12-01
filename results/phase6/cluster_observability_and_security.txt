@@ -1,0 +1,67 @@
+Date: 2026-11-29T11:30:18Z
+Git SHA: abb666cb03e14b686bd1a0b17d346d4f7a7096a6
+Environment: Kind v1.36.1 in WSL2 Ubuntu-24.04
+
+=== 1. make verify-gitops ===
+[0;34m[INFO][0m Verifying Argo CD application 'sentinel-platform' in namespace 'argocd'...
+[0;34m[INFO][0m Target Revision: main
+[0;34m[INFO][0m Sync Status:     Synced (Revision: 688a5d0)
+[0;34m[INFO][0m Health Status:   Healthy
+[0;32m[PASS][0m Argo CD application 'sentinel-platform' is tracking 'main', fully Synced, and Healthy.
+
+=== 2. MinIO old minioadmin login rejected ===
+Command: curl -s -o /dev/null -w '%{http_code}' -u <OLD_MINIO_ROOT_USER>:<REDACTED> http://minio:9000/minio/health/cluster (and mc alias test inside minio pod)
+mc: <ERROR> Unable to initialize new alias from the provided credentials. The Access Key Id you provided does not exist in our records.
+command terminated with exit code 1
+mc: <ERROR> Unable to list folder. Requested path `/badtest` not found
+command terminated with exit code 1
+
+=== 3. inference-api cgroups (memory.current & anon vs ADR-0004) ===
+Pod: inference-api-88456d6cc-6ldxg
+memory.current=228995072
+anon 215027712
+
+=== 4. Prometheus TSDB series, targets, and rules ===
+--- TSDB Status ---
+{
+  "numSeries": 18226,
+  "numLabelPairs": 2495,
+  "chunkCount": 65295,
+  "minTime": 1795941591744,
+  "maxTime": 1795951824127
+}
+--- Active Targets ---
+alert-logger                     down   http://alert-logger.sentinel-monitoring.svc.cluster.local:8080/metrics
+argocd-application-controller    up     http://argocd-metrics.argocd.svc.cluster.local:8082/metrics
+argocd-repo-server               up     http://argocd-repo-server.argocd.svc.cluster.local:8084/metrics
+argocd-server                    up     http://argocd-server-metrics.argocd.svc.cluster.local:8083/metrics
+inference-api                    up     http://inference-api.sentinel-serving.svc.cluster.local:8000/metrics
+kube-state-metrics               up     http://kube-state-metrics.sentinel-monitoring.svc.cluster.local:8080/metrics
+kubernetes-cadvisor              up     https://kubernetes.default.svc:443/api/v1/nodes/sentinel-control-plane/proxy/metrics/cadvisor
+minio                            up     http://minio.sentinel-data.svc.cluster.local:9000/minio/v2/metrics/cluster
+prometheus                       up     http://localhost:9090/metrics
+statsd-exporter                  up     http://statsd-exporter.sentinel-monitoring.svc.cluster.local:9102/metrics
+--- Loaded Alert Rules ---
+InferenceAvailabilityBurnRateFast (state=inactive, health=ok)
+InferenceAvailabilityBurnRateSlow (state=firing, health=ok)
+InferenceLatencyP95BurnRateFast (state=inactive, health=ok)
+InferenceLatencyP95BurnRateSlow (state=inactive, health=ok)
+PredictionLogDurabilityDegraded (state=inactive, health=ok)
+PodCrashLooping (state=inactive, health=ok)
+PodOOMKilled (state=firing, health=ok)
+ArgoCDOutOfSync (state=inactive, health=ok)
+
+=== 5. make test-netpol ===
+[0;34m[INFO][0m Starting Calico NetworkPolicy Causality Verification Suite...
+[0;34m[INFO][0m Test 1: Verifying CoreDNS egress from sentinel-serving (allow-dns-egress policy)...
+pod/test-dns-client created
+[0;34m[INFO][0m Waiting for test-dns-client pod to complete...
+pod/test-dns-client condition met
+[0;32m[PASS][0m CoreDNS resolution succeeded (10.96.0.1 resolved). allow-dns-egress is active.
+[0;34m[INFO][0m Test 2a (Positive Control): Proving outbound connectivity works in an unrestricted namespace...
+namespace/sentinel-control created
+Error from server (Forbidden): error when creating "STDIN": pods "test-control-egress" is forbidden: error looking up service account sentinel-control/default: serviceaccount "default" not found
+[0;34m[INFO][0m Cleaning up temporary test resources...
+namespace "sentinel-control" deleted
+pod "test-dns-client" force deleted from sentinel-serving namespace
+make: *** [Makefile:86: test-netpol] Error 1
