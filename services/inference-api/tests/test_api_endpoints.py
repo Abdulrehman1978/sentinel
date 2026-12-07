@@ -40,6 +40,7 @@ def test_app() -> FastAPI:
     mock_mgr.model_name = "sentinel-fraud-model"
     mock_mgr.model_version = "2"
     mock_mgr.model_alias = "champion"
+    mock_mgr.pinned_version = None
     mock_mgr.model_run_id = "test_run_f6fc54"
     mock_mgr.decision_threshold = 0.78
     mock_mgr.holdout_hash = "7c635c7ad1ded02ab5ea7a261f1922bb85c4341d369dcb41f449f3424375430f"
@@ -107,6 +108,7 @@ async def test_v1_model_metadata_endpoint(test_app: FastAPI) -> None:
         assert data["decision_threshold"] == 0.78
         assert data["holdout_hash"].startswith("7c635c7ad1ded02a")
         assert len(data["features"]) == 13
+        assert data["pinned_version"] is None  # alias-based serving by default (ADR-0025)
 
 
 @pytest.mark.asyncio

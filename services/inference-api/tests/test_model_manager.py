@@ -383,3 +383,85 @@ def test_shadow_mode_failure_never_alters_champion_response(mock_settings: Setti
     assert fraud_prob == 0.95
     assert decision == "FRAUD"
     assert shadow_res is None  # Handled safely
+
+
+def _mock_registry(version: str, run_id: str) -> MagicMock:
+    client = MagicMock()
+    mv = MagicMock(version=version, run_id=run_id)
+    client.get_model_version.return_value = mv
+    client.get_model_version_by_alias.side_effect = lambda name, alias: (
+        mv if alias == "champion" else (_ for _ in ()).throw(LookupError(alias))
+    )
+    run = MagicMock()
+    run.data.tags = {"holdout_hash": "pinned_hash_0001", "git_sha": "sha_pinned"}
+    run.data.params = {"val_optimal_threshold": "0.6"}
+    client.get_run.return_value = run
+    return client
+
+
+def test_pinned_version_loads_exact_registry_version(mock_settings: Settings) -> None:
+    """ADR-0025: SENTINEL_MODEL_VERSION loads models:/<name>/<version>, not the alias."""
+    settings = mock_settings.model_copy(update={"model_version": "7"})
+    manager = ModelManager(settings)
+    client = _mock_registry("7", "run_pinned_7")
+
+    with patch("src.model_manager.MlflowClient", return_value=client):
+        with patch.object(manager, "_load_model_artifact", return_value=MagicMock()) as load:
+            with patch.object(manager, "_warmup_model"):
+                manager.load_champion_model()
+
+    client.get_model_version.assert_called_once_with("sentinel-fraud-model", "7")
+    assert load.call_args_list[0].args[0] == "models:/sentinel-fraud-model/7"
+    assert manager.model_version == "7"
+    assert manager.pinned_version == "7"
+    assert manager.load_source == "version-7"
+    assert manager.status == "ready"
+
+
+def test_alias_mode_is_unchanged_without_pin(mock_settings: Settings) -> None:
+    manager = ModelManager(mock_settings)
+    client = _mock_registry("3", "run_alias_3")
+
+    with patch("src.model_manager.MlflowClient", return_value=client):
+        with patch.object(manager, "_load_model_artifact", return_value=MagicMock()) as load:
+            with patch.object(manager, "_warmup_model"):
+                manager.load_champion_model()
+
+    client.get_model_version.assert_not_called()
+    assert load.call_args_list[0].args[0] == "models:/sentinel-fraud-model@champion"
+    assert manager.pinned_version is None
+    assert manager.load_source == "champion"
+
+
+def test_reload_with_pin_keeps_the_pinned_version(mock_settings: Settings) -> None:
+    """Hot-reload must not silently follow a moved alias when a version is pinned."""
+    settings = mock_settings.model_copy(update={"model_version": "7"})
+    manager = ModelManager(settings)
+    client = _mock_registry("7", "run_pinned_7")
+
+    with patch("src.model_manager.MlflowClient", return_value=client):
+        with patch.object(manager, "_load_model_artifact", return_value=MagicMock()) as load:
+            with patch.object(manager, "_warmup_model"):
+                result = manager.reload_model()
+
+    assert result["success"] is True
+    assert result["model_version"] == "7"
+    assert load.call_args_list[0].args[0] == "models:/sentinel-fraud-model/7"
+    client.get_model_version_by_alias.assert_called_once_with("sentinel-fraud-model", "challenger")
+
+
+def test_pinned_version_missing_in_registry_fails_closed(mock_settings: Settings) -> None:
+    """A pin to a version that does not exist must not fall back to the alias."""
+    settings = mock_settings.model_copy(
+        update={"model_version": "99", "mlflow_max_retries": 2, "mlflow_retry_backoff_base": 0.0}
+    )
+    manager = ModelManager(settings)
+    client = _mock_registry("7", "run_pinned_7")
+    client.get_model_version.side_effect = LookupError("RESOURCE_DOES_NOT_EXIST: version 99")
+
+    with patch("src.model_manager.MlflowClient", return_value=client):
+        with pytest.raises(RuntimeError, match="after 2 attempts"):
+            manager.load_champion_model()
+
+    client.get_model_version_by_alias.assert_not_called()
+    assert manager.status == "failed"

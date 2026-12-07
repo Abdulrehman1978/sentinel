@@ -4,7 +4,7 @@ Uses pydantic-settings to load typed configuration strictly from environment var
 No secrets or operational parameters are hardcoded.
 """
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,10 +58,30 @@ class Settings(BaseSettings):
         default="champion",
         description="Model alias to load for serving",
     )
+    model_version: str | None = Field(
+        default=None,
+        description=(
+            "Pin serving to an exact registry version (ADR-0025). When set, it takes precedence "
+            "over model_alias, so a model release changes the pod template and Argo Rollouts "
+            "can run a canary. Unset or empty keeps alias-based loading."
+        ),
+    )
     shadow_model_alias: str | None = Field(
         default=None,
         description="Optional challenger model alias for shadow evaluation",
     )
+
+    @field_validator("model_version", mode="before")
+    @classmethod
+    def _normalise_model_version(cls, value: object) -> object:
+        if value is None:
+            return None
+        text = str(value).strip()
+        if text == "":
+            return None
+        if not text.isdigit() or int(text) < 1:
+            raise ValueError("SENTINEL_MODEL_VERSION must be a positive integer registry version")
+        return str(int(text))
 
     # Startup & Resilience
     mlflow_max_retries: int = Field(
