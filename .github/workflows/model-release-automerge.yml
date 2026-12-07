@@ -1,0 +1,82 @@
+name: Model Release Auto-merge
+
+# ADR-0027. Merges PRs opened by scripts/release_model.py, and nothing else.
+# Every guard below must pass; any failure leaves the PR for a human.
+#   1. same-repo branch named release/model-*, carrying the `model-release` label
+#   2. the PR changes exactly one file: infra/k8s/overlays/dev/model-release.env
+#   3. that file's content is exactly `SENTINEL_MODEL_VERSION=<positive int or empty>`
+#   4. the CI workflow run for the PR's head commit concluded `success`
+# No code is checked out or executed from the PR; everything is read through the GitHub API.
+
+on:
+  pull_request:
+    types: [opened, labeled, synchronize, reopened]
+    branches: [main]
+
+concurrency:
+  group: model-release-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  automerge:
+    name: Guarded model-release merge
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'release/model-') &&
+      contains(github.event.pull_request.labels.*.name, 'model-release')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      RELEASE_FILE: infra/k8s/overlays/dev/model-release.env
+    steps:
+      - name: Guard - only the release file changed
+        run: |
+          FILES=$(gh api "repos/${REPO}/pulls/${PR}/files" --paginate --jq '.[].filename')
+          echo "Changed files:"; echo "${FILES}"
+          if [ "${FILES}" != "${RELEASE_FILE}" ]; then
+            echo "::error::Release PRs may change only ${RELEASE_FILE}"
+            exit 1
+          fi
+
+      - name: Guard - release file content is a bare version pin
+        run: |
+          CONTENT=$(gh api "repos/${REPO}/contents/${RELEASE_FILE}?ref=${HEAD_SHA}" --jq '.content' | base64 -d)
+          printf 'Content: %s\n' "${CONTENT}"
+          if ! printf '%s\n' "${CONTENT}" | grep -qxE 'SENTINEL_MODEL_VERSION=([1-9][0-9]*)?'; then
+            echo "::error::Unexpected release file content"
+            exit 1
+          fi
+          if [ "$(printf '%s\n' "${CONTENT}" | wc -l)" -ne 1 ]; then
+            echo "::error::Release file must be a single line"
+            exit 1
+          fi
+
+      - name: Wait for CI on the head commit
+        run: |
+          for attempt in $(seq 1 110); do
+            RUN=$(gh api "repos/${REPO}/actions/workflows/ci.yml/runs?head_sha=${HEAD_SHA}&event=pull_request" \
+                  --jq '.workflow_runs | sort_by(.created_at) | last | "\(.status) \(.conclusion)"')
+            echo "attempt ${attempt}: CI ${RUN}"
+            case "${RUN}" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::CI did not succeed (${RUN})"; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::Timed out waiting for CI"
+          exit 1
+
+      - name: Merge
+        run: gh pr merge "${PR}" --repo "${REPO}" --squash --match-head-commit "${HEAD_SHA}"

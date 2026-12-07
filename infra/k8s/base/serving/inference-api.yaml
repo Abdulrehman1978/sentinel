@@ -81,6 +81,15 @@ spec:
               value: "sentinel-fraud-model"
             - name: SENTINEL_MODEL_ALIAS
               value: "champion"
+            # ADR-0025/0027: exact registry version to serve. Comes from the overlay's generated
+            # `inference-model-release` ConfigMap (hash-suffixed), so a model release changes the
+            # pod template and Argo Rollouts can canary it. Empty or missing = serve by alias.
+            - name: SENTINEL_MODEL_VERSION
+              valueFrom:
+                configMapKeyRef:
+                  name: inference-model-release
+                  key: SENTINEL_MODEL_VERSION
+                  optional: true
             - name: SENTINEL_RATE_LIMIT
               value: "1000/minute"
             - name: SENTINEL_DATABASE_URL
