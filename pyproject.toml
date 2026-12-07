@@ -26,6 +26,7 @@ dependencies = [
     "prometheus-client>=0.21.0",
     "slowapi>=0.1.9",
     "httpx>=0.28.0",
+    "evidently>=0.7.23",
 ]
 
 [project.optional-dependencies]
@@ -73,6 +74,8 @@ mypy_path = ".:services/inference-api"
 module = [
     "boto3",
     "botocore.*",
+    "evidently",
+    "evidently.*",
     "pandas.*",
     "sklearn.*",
     "shap.*",
