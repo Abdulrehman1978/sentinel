@@ -134,7 +134,7 @@ groups:
           severity: warning
         annotations:
           summary: "Sustained feature data drift detected on production inference traffic"
-          description: "Evidently drift share exceeded threshold across consecutive evaluation windows"
+          description: "PSI feature drift share or KS score drift exceeded thresholds across consecutive evaluation windows (ADR-0024)"
           runbook_url: "https://github.com/Abdulrehman1978/sentinel/blob/main/docs/runbooks/ModelDataDriftDetected.md"
 
       # 10. Model Quality Degraded (rolling PR-AUC below floor with sufficient label coverage)

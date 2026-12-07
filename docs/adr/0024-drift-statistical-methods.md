@@ -32,6 +32,9 @@ Wasserstein or Jensen–Shannon distance for larger ones. That has two problems:
   have drifted. Hysteresis (3 drifted windows to fire, 2 clean to clear) is unchanged.
 - All thresholds are settings: `SENTINEL_DRIFT_PSI_THRESHOLD`, `SENTINEL_DRIFT_KS_P_VALUE_THRESHOLD`,
   `SENTINEL_DRIFT_KS_STATISTIC_THRESHOLD`.
+- The values above are code defaults. The dev overlay (`infra/k8s/base/monitoring/drift-monitor.yaml`) overrides
+  `DRIFT_SHARE_THRESHOLD=0.4` (at least 2 of 4 features) and `HYSTERESIS_WINDOWS=2`, and uses the default PSI and
+  KS thresholds.
 
 ### Why the KS effect-size gate
 A p-value only says a difference exists, not that it matters. With the 2,000-row reference window, KS flags
