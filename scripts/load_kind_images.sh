@@ -21,6 +21,7 @@ dev_tag_for() {
     awk -v img="$img" '$0 ~ img {found=1; next} found && /newTag:/ {print $2; exit}' infra/k8s/overlays/dev/kustomization.yaml
 }
 
+INFERENCE_IMAGE="ghcr.io/abdulrehman1978/sentinel-inference-api:$(dev_tag_for sentinel-inference-api)"
 TRAFFIC_SIM_IMAGE="ghcr.io/abdulrehman1978/sentinel-traffic-simulator:$(dev_tag_for sentinel-traffic-simulator)"
 DRIFT_MONITOR_IMAGE="ghcr.io/abdulrehman1978/sentinel-drift-monitor:$(dev_tag_for sentinel-drift-monitor)"
 RETRAIN_ORCH_IMAGE="ghcr.io/abdulrehman1978/sentinel-retrain-orchestrator:$(dev_tag_for sentinel-retrain-orchestrator)"
@@ -28,23 +29,27 @@ RETRAIN_ORCH_IMAGE="ghcr.io/abdulrehman1978/sentinel-retrain-orchestrator:$(dev_
 load_or_build() {
     local image="$1"
     local dockerfile="$2"
+    local extra_args="${3:-}"
     echo "[INFO] Ensuring ${image} is loaded into kind '${CLUSTER_NAME}'..."
     if ! docker image inspect "${image}" >/dev/null 2>&1; then
         if ! docker pull "${image}" >/dev/null 2>&1; then
             echo "[INFO] Building ${image} locally from ${dockerfile}..."
-            docker build -f "${dockerfile}" -t "${image}" .
+            # shellcheck disable=SC2086
+            docker build -f "${dockerfile}" ${extra_args} -t "${image}" .
         fi
     fi
     kind load docker-image "${image}" --name "${CLUSTER_NAME}"
 }
 
 if [ -n "${TRAINING_IMAGE}" ]; then
-    load_or_build "${TRAINING_IMAGE}" "pipelines/training/Dockerfile"
+    GIT_SHA=$(git rev-parse HEAD 2>/dev/null || echo "")
+    load_or_build "${TRAINING_IMAGE}" "pipelines/training/Dockerfile" "--build-arg GIT_COMMIT_SHA=${GIT_SHA}"
 fi
 if [ -n "${ALERT_LOGGER_IMAGE}" ]; then
     load_or_build "${ALERT_LOGGER_IMAGE}" "services/alert-logger/Dockerfile"
 fi
 for pair in \
+    "${INFERENCE_IMAGE}|services/inference-api/Dockerfile" \
     "${TRAFFIC_SIM_IMAGE}|services/traffic-simulator/Dockerfile" \
     "${DRIFT_MONITOR_IMAGE}|services/drift-monitor/Dockerfile" \
     "${RETRAIN_ORCH_IMAGE}|services/retrain-orchestrator/Dockerfile"; do
