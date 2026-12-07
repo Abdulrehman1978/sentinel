@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from drift_monitor.config import Settings
-from drift_monitor.evaluator import HysteresisTracker, evaluate_window
+from drift_monitor.evaluator import HysteresisTracker, evaluate_window, ks_prediction_drift
 from drift_monitor.main import create_app
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
@@ -71,6 +71,61 @@ def test_evaluate_window_detects_drift_and_pr_auc() -> None:
     assert res.label_coverage == 1.0
     assert res.report_s3_uri.startswith("s3://sentinel-drift/reports/")
     assert mock_s3.upload_file.call_count == 2
+    # PSI per feature: the shifted numeric features exceed the 0.2 threshold
+    assert res.feature_drifted is True
+    assert res.feature_scores["amount"] >= 0.2
+    # KS on scores: disjoint distributions -> statistic 1.0, tiny p-value
+    assert res.prediction_drifted is True
+    assert res.prediction_drift_score == pytest.approx(1.0)
+    assert res.prediction_ks_p_value is not None and res.prediction_ks_p_value < 0.01
+
+
+def _window(rng: np.random.Generator, n: int, score_low: float, score_high: float) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "amount": rng.normal(100.0, 15.0, n),
+            "oldbalanceOrg": rng.normal(500.0, 50.0, n),
+            "oldbalanceDest": rng.normal(200.0, 20.0, n),
+            "type": rng.choice(["PAYMENT", "CASH_OUT", "TRANSFER"], n),
+            "fraud_probability": rng.uniform(score_low, score_high, n),
+        }
+    )
+
+
+def test_evaluate_window_stable_traffic_does_not_drift() -> None:
+    # 2,000 rows matches the monitor's reference window; at this size stable KS statistics
+    # sit around 0.03 (p99 ~0.05), well under the 0.1 effect-size gate.
+    rng = np.random.default_rng(0)
+    ref = _window(rng, 2000, 0.01, 0.1)
+    cur = _window(rng, 2000, 0.01, 0.1)
+    res = evaluate_window(
+        reference_df=ref,
+        current_df=cur,
+        feature_columns=["amount", "oldbalanceOrg", "oldbalanceDest", "type"],
+        hysteresis=HysteresisTracker(required_windows=1),
+    )
+    assert res.feature_drifted is False
+    assert res.prediction_drifted is False
+    assert res.window_drifted is False
+    assert res.alert_active is False
+    assert all(score < 0.2 for score in res.feature_scores.values())
+    assert res.prediction_ks_p_value is not None and res.prediction_ks_p_value >= 0.01
+
+
+def test_evaluate_window_score_shift_alone_triggers_drift() -> None:
+    """Concept drift: inputs unchanged but the model's score distribution moves."""
+    rng = np.random.default_rng(11)
+    ref = _window(rng, 500, 0.01, 0.1)
+    cur = _window(rng, 500, 0.3, 0.6)
+    res = evaluate_window(
+        reference_df=ref,
+        current_df=cur,
+        feature_columns=["amount", "oldbalanceOrg", "oldbalanceDest", "type"],
+        hysteresis=HysteresisTracker(required_windows=1),
+    )
+    assert res.feature_drifted is False
+    assert res.prediction_drifted is True
+    assert res.window_drifted is True
 
 
 @pytest.mark.asyncio
@@ -119,3 +174,32 @@ async def test_drift_monitor_run_once_with_mock_pool() -> None:
     res = await app.state.run_once()
     assert res is not None
     assert res.sample_count == n
+
+
+def test_ks_false_alarm_rate_on_stable_scores_is_low() -> None:
+    """Across 500 stable windows the KS gate should rarely fire (p<0.01 alone gives ~1%)."""
+    fired = 0
+    for seed in range(500):
+        rng = np.random.default_rng(seed)
+        ref = pd.Series(rng.uniform(0.01, 0.1, 500))
+        cur = pd.Series(rng.uniform(0.01, 0.1, 500))
+        result = ks_prediction_drift(ref, cur)
+        assert result is not None
+        fired += int(result.drifted)
+    assert fired / 500 <= 0.01
+
+
+def test_ks_effect_size_gate_ignores_negligible_shift_on_large_windows() -> None:
+    """A tiny score shift is 'significant' with 20k samples but below the 0.1 effect size."""
+    rng = np.random.default_rng(3)
+    ref = pd.Series(rng.uniform(0.01, 0.1, 20_000))
+    cur = pd.Series(rng.uniform(0.0145, 0.1045, 20_000))
+    result = ks_prediction_drift(ref, cur)
+    assert result is not None
+    assert result.p_value < 0.01
+    assert result.statistic < 0.1
+    assert result.drifted is False
+
+
+def test_ks_returns_none_for_empty_scores() -> None:
+    assert ks_prediction_drift(pd.Series([], dtype=float), pd.Series([0.5])) is None

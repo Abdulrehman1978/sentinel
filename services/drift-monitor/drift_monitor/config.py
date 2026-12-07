@@ -24,6 +24,13 @@ class Settings(BaseSettings):
     window_minutes: int = Field(default=15, ge=1)
     min_samples: int = Field(default=30, ge=5)
     drift_share_threshold: float = Field(default=0.3, gt=0.0, le=1.0)
+    psi_threshold: float = Field(default=0.2, gt=0.0, description="Per-feature PSI drift level")
+    ks_p_value_threshold: float = Field(
+        default=0.01, gt=0.0, lt=1.0, description="KS p-value below which scores have drifted"
+    )
+    ks_statistic_threshold: float = Field(
+        default=0.1, gt=0.0, le=1.0, description="Minimum KS statistic (effect size) for drift"
+    )
     hysteresis_windows: int = Field(default=3, ge=1)
     clear_windows: int = Field(default=2, ge=1)
     poll_interval_seconds: int = Field(default=60, ge=5)
