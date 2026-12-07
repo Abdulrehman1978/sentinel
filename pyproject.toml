@@ -79,6 +79,7 @@ module = [
     "evidently.*",
     "pandas.*",
     "sklearn.*",
+    "scipy.*",
     "shap.*",
     "mlflow.*",
     "lightgbm.*",
