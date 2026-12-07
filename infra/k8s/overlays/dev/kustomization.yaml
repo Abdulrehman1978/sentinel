@@ -13,3 +13,16 @@ images:
     newTag: ed2cae4
   - name: ghcr.io/abdulrehman1978/sentinel-retrain-orchestrator
     newTag: ed2cae4
+
+# Model release pin (ADR-0027). Edited only by scripts/release_model.py through a PR.
+# The generated name gets a content hash, so changing the version changes the pod template.
+# Prune=false: pods from the previous ReplicaSet still reference the old ConfigMap during a
+# canary, so Argo CD must not delete it on sync.
+configMapGenerator:
+  - name: inference-model-release
+    namespace: sentinel-serving
+    envs:
+      - model-release.env
+    options:
+      annotations:
+        argocd.argoproj.io/sync-options: Prune=false
