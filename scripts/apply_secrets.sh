@@ -31,4 +31,10 @@ sops --decrypt infra/k8s/base/monitoring/alertmanager-secret.enc.yaml | kubectl 
 sops --decrypt infra/k8s/base/monitoring/grafana-secret.enc.yaml | kubectl apply -f -
 sops --decrypt infra/k8s/base/monitoring/minio-prometheus-token.enc.yaml | kubectl apply -f -
 
+# Phase 7 service secrets
+sops --decrypt infra/k8s/base/serving/traffic-simulator-db-secret.enc.yaml | kubectl apply -f -
+sops --decrypt infra/k8s/base/monitoring/drift-monitor-db-secret.enc.yaml | kubectl apply -f -
+sops --decrypt infra/k8s/base/monitoring/s3-credentials.enc.yaml | kubectl apply -f -
+sops --decrypt infra/k8s/base/mlops/retrain-orchestrator-secret.enc.yaml | kubectl apply -f -
+
 echo "All namespace SOPS secrets applied successfully."

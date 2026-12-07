@@ -6,3 +6,4 @@ resources:
   - airflow-dags-configmap.yaml
   - mlflow.yaml
   - airflow.yaml
+  - retrain-orchestrator.yaml

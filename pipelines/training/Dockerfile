@@ -46,7 +46,7 @@ ENV PYTHONPATH=/app \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 
-ARG GIT_COMMIT_SHA=unknown
+ARG GIT_COMMIT_SHA
 ENV GIT_COMMIT_SHA=${GIT_COMMIT_SHA}
 
 ENTRYPOINT ["python3", "-m", "pipelines.training.retrain_and_gate"]

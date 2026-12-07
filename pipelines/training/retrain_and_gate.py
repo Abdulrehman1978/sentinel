@@ -36,19 +36,21 @@ MODEL_NAME = "sentinel-fraud-model"
 
 
 def get_git_info() -> tuple[str, bool]:
-    """Retrieve git sha and dirty status safely with environment fallback."""
-    env_sha = os.getenv("GIT_COMMIT_SHA")
-    if env_sha and env_sha.strip() not in ("git_unknown_sha", "unknown", "None", ""):
-        is_dirty = os.getenv("GIT_DIRTY", "false").lower() == "true"
-        return env_sha.strip(), is_dirty
+    """Retrieve git sha and dirty status safely without falling back to 'unknown'."""
+    for env_var in ("SENTINEL_DAG_GIT_COMMIT_SHA", "GIT_COMMIT_SHA"):
+        env_sha = os.getenv(env_var)
+        if env_sha and env_sha.strip() not in ("git_unknown_sha", "unknown", "None", ""):
+            is_dirty = os.getenv("GIT_DIRTY", "false").lower() == "true"
+            return env_sha.strip(), is_dirty
 
     try:
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         status = subprocess.check_output(["git", "status", "--porcelain"], text=True).strip()
         return sha, len(status) > 0
-    except Exception:
-        # Fallback if outside git repository and no env var provided
-        return "unknown", False
+    except Exception as exc:
+        raise RuntimeError(
+            "GIT_COMMIT_SHA is not set in the image/environment and git rev-parse HEAD failed."
+        ) from exc
 
 
 def _load_model_artifact(model_uri: str) -> Any:
