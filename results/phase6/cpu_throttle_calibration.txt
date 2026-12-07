@@ -1,3 +1,5 @@
+STATUS: INVALIDATED / SUPERSEDED (unthrottled baseline p50 196.95 ms > throttled p50 131.77 ms; latency alerts were already firing prior to fault injection). Superseded by results/phase7/cpu_throttle_calibration_v2.txt.
+
 Date: 2026-11-29T11:42:07Z
 Git SHA: abb666cb03e14b686bd1a0b17d346d4f7a7096a6
 Environment: Kind v1.36.1 in WSL2 Ubuntu-24.04

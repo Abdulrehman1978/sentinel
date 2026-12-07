@@ -16,8 +16,10 @@ spec:
             matchLabels:
               name: sentinel-serving
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: inference-api
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["inference-api", "traffic-simulator"]
         # Allow connections strictly from sentinel-mlops
         - namespaceSelector:
             matchLabels:
@@ -26,7 +28,14 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/name
                 operator: In
-                values: ["mlflow", "airflow", "sentinel-training"]
+                values: ["mlflow", "airflow", "sentinel-training", "retrain-orchestrator"]
+        # Allow connections strictly from sentinel-monitoring (drift-monitor)
+        - namespaceSelector:
+            matchLabels:
+              name: sentinel-monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: drift-monitor
       ports:
         - protocol: TCP
           port: 5432
@@ -60,13 +69,15 @@ spec:
               - key: app.kubernetes.io/name
                 operator: In
                 values: ["mlflow", "airflow", "sentinel-training"]
-        # Allow Prometheus metrics scraping from sentinel-monitoring
+        # Allow Prometheus metrics scraping & drift-monitor report uploads from sentinel-monitoring
         - namespaceSelector:
             matchLabels:
               name: sentinel-monitoring
           podSelector:
-            matchLabels:
-              app.kubernetes.io/name: prometheus
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: ["prometheus", "drift-monitor"]
       ports:
         - protocol: TCP
           port: 9000

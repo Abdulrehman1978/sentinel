@@ -73,6 +73,59 @@ stringData:
   AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow_user:{airflow_password}@postgres.sentinel-data.svc.cluster.local:5432/sentinel_airflow
   AIRFLOW__CORE__FERNET_KEY: {fernet_key}
   AIRFLOW_ADMIN_PASSWORD: {airflow_admin_password}
+  AIRFLOW_RETRAIN_BOT_PASSWORD: {airflow_retrain_bot_password}
+""",
+    },
+    {
+        "path": "infra/k8s/base/serving/traffic-simulator-db-secret.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: traffic-simulator-db-secret
+  namespace: sentinel-serving
+type: Opaque
+stringData:
+  SENTINEL_SIM_DATABASE_URL: postgresql://label_writer:{label_writer_password}@postgres.sentinel-data.svc.cluster.local:5432/sentinel
+  SENTINEL_SIM_AUTH_TOKEN: {traffic_sim_token}
+""",
+    },
+    {
+        "path": "infra/k8s/base/monitoring/drift-monitor-db-secret.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: drift-monitor-db-secret
+  namespace: sentinel-monitoring
+type: Opaque
+stringData:
+  SENTINEL_DRIFT_DATABASE_URL: postgresql://drift_reader:{drift_reader_password}@postgres.sentinel-data.svc.cluster.local:5432/sentinel
+""",
+    },
+    {
+        "path": "infra/k8s/base/monitoring/s3-credentials.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: s3-credentials
+  namespace: sentinel-monitoring
+type: Opaque
+stringData:
+  AWS_ACCESS_KEY_ID: {s3_access_key}
+  AWS_SECRET_ACCESS_KEY: {s3_secret_key}
+""",
+    },
+    {
+        "path": "infra/k8s/base/mlops/retrain-orchestrator-secret.enc.yaml",
+        "yaml": """apiVersion: v1
+kind: Secret
+metadata:
+  name: retrain-orchestrator-secret
+  namespace: sentinel-mlops
+type: Opaque
+stringData:
+  SENTINEL_RETRAIN_AUTH_TOKEN: {retrain_webhook_token}
+  SENTINEL_RETRAIN_DATABASE_URL: postgresql://retrain_orch:{retrain_orch_password}@postgres.sentinel-data.svc.cluster.local:5432/sentinel
+  SENTINEL_RETRAIN_AIRFLOW_PASSWORD: {airflow_retrain_bot_password}
 """,
     },
     {
@@ -136,6 +189,7 @@ metadata:
 type: Opaque
 stringData:
   token: {alert_logger_token}
+  retrain-token: {retrain_webhook_token}
 """,
     },
     {
@@ -175,6 +229,14 @@ def main() -> None:
     airflow_admin_password = os.getenv("SENTINEL_AIRFLOW_ADMIN_PASSWORD") or secrets.token_urlsafe(
         32
     )
+    airflow_retrain_bot_password = os.getenv(
+        "SENTINEL_AIRFLOW_RETRAIN_BOT_PASSWORD"
+    ) or secrets.token_urlsafe(32)
+    label_writer_password = os.getenv("SENTINEL_LABEL_WRITER_PASSWORD") or secrets.token_urlsafe(24)
+    drift_reader_password = os.getenv("SENTINEL_DRIFT_READER_PASSWORD") or secrets.token_urlsafe(24)
+    retrain_orch_password = os.getenv("SENTINEL_RETRAIN_ORCH_PASSWORD") or secrets.token_urlsafe(24)
+    traffic_sim_token = os.getenv("SENTINEL_SIM_AUTH_TOKEN") or secrets.token_urlsafe(32)
+    retrain_webhook_token = os.getenv("SENTINEL_RETRAIN_AUTH_TOKEN") or secrets.token_urlsafe(32)
 
     s3_access_key = os.getenv("SENTINEL_S3_ACCESS_KEY") or "sentinel-s3-admin"
     s3_secret_key = os.getenv("SENTINEL_S3_SECRET_KEY") or secrets.token_urlsafe(32)
@@ -200,6 +262,12 @@ def main() -> None:
             airflow_password=airflow_password,
             fernet_key=fernet_key,
             airflow_admin_password=airflow_admin_password,
+            airflow_retrain_bot_password=airflow_retrain_bot_password,
+            label_writer_password=label_writer_password,
+            drift_reader_password=drift_reader_password,
+            retrain_orch_password=retrain_orch_password,
+            traffic_sim_token=traffic_sim_token,
+            retrain_webhook_token=retrain_webhook_token,
             s3_access_key=s3_access_key,
             s3_secret_key=s3_secret_key,
             alert_logger_token=alert_logger_token,

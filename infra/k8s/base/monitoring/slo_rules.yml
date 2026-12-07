@@ -125,3 +125,36 @@ groups:
         annotations:
           summary: "Argo CD application {{ $labels.name }} is OutOfSync"
           runbook_url: "https://github.com/Abdulrehman1978/sentinel/blob/main/docs/runbooks/ArgoCDOutOfSync.md"
+
+      # 9. Model Data Drift Detected (sustained over N hysteresis windows in drift-monitor)
+      - alert: ModelDataDriftDetected
+        expr: sentinel_drift_alert_active == 1
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Sustained feature data drift detected on production inference traffic"
+          description: "Evidently drift share exceeded threshold across consecutive evaluation windows"
+          runbook_url: "https://github.com/Abdulrehman1978/sentinel/blob/main/docs/runbooks/ModelDataDriftDetected.md"
+
+      # 10. Model Quality Degraded (rolling PR-AUC below floor with sufficient label coverage)
+      - alert: ModelQualityDegraded
+        expr: sentinel_rolling_pr_auc < 0.70 and sentinel_label_coverage > 0.2
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Production fraud model rolling PR-AUC dropped below 0.70"
+          description: "Delayed ground-truth labels indicate model quality degradation; automated retraining triggered"
+          runbook_url: "https://github.com/Abdulrehman1978/sentinel/blob/main/docs/runbooks/ModelQualityDegraded.md"
+
+      # 11. Retrain Orchestrator Rejected Trigger (cooldown / daily cap / Airflow failure)
+      - alert: RetrainOrchestratorRejected
+        expr: increase(sentinel_retrain_triggers_total{outcome="rejected"}[15m]) > 0
+        for: 0m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Retrain orchestrator rejected one or more retrain triggers in the last 15m"
+          description: "Check /v1/retrains audit log for cooldown, daily cap, or duplicate suppression"
+          runbook_url: "https://github.com/Abdulrehman1978/sentinel/blob/main/docs/runbooks/RetrainOrchestratorRejected.md"

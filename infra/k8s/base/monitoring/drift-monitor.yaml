@@ -1,0 +1,122 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: drift-monitor
+  namespace: sentinel-monitoring
+  labels:
+    app.kubernetes.io/name: drift-monitor
+    app.kubernetes.io/part-of: sentinel
+spec:
+  type: ClusterIP
+  ports:
+    - port: 8086
+      targetPort: 8086
+      name: http
+  selector:
+    app.kubernetes.io/name: drift-monitor
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: drift-monitor
+  namespace: sentinel-monitoring
+  labels:
+    app.kubernetes.io/name: drift-monitor
+    app.kubernetes.io/part-of: sentinel
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: drift-monitor
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: drift-monitor
+        app.kubernetes.io/part-of: sentinel
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: drift-monitor
+          image: ghcr.io/abdulrehman1978/sentinel-drift-monitor:ed2cae4
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: SENTINEL_DRIFT_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: drift-monitor-db-secret
+                  key: SENTINEL_DRIFT_DATABASE_URL
+            - name: SENTINEL_DRIFT_S3_ENDPOINT_URL
+              value: "http://minio.sentinel-data.svc.cluster.local:9000"
+            - name: SENTINEL_DRIFT_AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: SENTINEL_DRIFT_AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: s3-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: SENTINEL_DRIFT_REQUIRE_S3_CREDENTIALS
+              value: "true"
+            - name: SENTINEL_DRIFT_DRIFT_BUCKET
+              value: "sentinel-drift"
+            - name: SENTINEL_DRIFT_WINDOW_MINUTES
+              value: "15"
+            - name: SENTINEL_DRIFT_MIN_SAMPLES
+              value: "30"
+            - name: SENTINEL_DRIFT_DRIFT_SHARE_THRESHOLD
+              value: "0.4"
+            - name: SENTINEL_DRIFT_HYSTERESIS_WINDOWS
+              value: "2"
+            - name: SENTINEL_DRIFT_CLEAR_WINDOWS
+              value: "2"
+            - name: SENTINEL_DRIFT_POLL_INTERVAL_SECONDS
+              value: "30.0"
+          ports:
+            - containerPort: 8086
+              name: http
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8086
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8086
+            initialDelaySeconds: 15
+            periodSeconds: 15
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8086
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
