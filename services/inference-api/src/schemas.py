@@ -69,6 +69,10 @@ class ModelMetadataResponse(BaseModel):
     model_name: str
     model_version: str
     model_alias: str
+    pinned_version: str | None = Field(
+        default=None,
+        description="Registry version pinned via SENTINEL_MODEL_VERSION; null when using the alias",
+    )
     run_id: str
     decision_threshold: float
     holdout_hash: str
