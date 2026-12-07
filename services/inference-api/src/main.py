@@ -296,6 +296,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             model_name=model_mgr.model_name,
             model_version=model_mgr.model_version,
             model_alias=model_mgr.model_alias,
+            pinned_version=model_mgr.pinned_version,
             run_id=model_mgr.model_run_id,
             decision_threshold=model_mgr.decision_threshold,
             holdout_hash=model_mgr.holdout_hash,

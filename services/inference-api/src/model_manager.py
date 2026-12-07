@@ -1,6 +1,7 @@
 """Model Manager for Sentinel Inference API.
 
-Loads models by alias from MLflow Model Registry, enforces last-known-good (LKG) fallback
+Loads models from the MLflow Model Registry by alias, or by an exact pinned version when
+SENTINEL_MODEL_VERSION is set (ADR-0025). Enforces last-known-good (LKG) fallback
 on reload failures, retries on startup with exponential backoff, and extracts threshold,
 version, run ID, and holdout hash dynamically from MLflow run metadata.
 
@@ -44,6 +45,7 @@ class ModelManager:
         self.model_name: str = settings.model_name
         self.model_version: str = "unknown"
         self.model_alias: str = settings.model_alias
+        self.pinned_version: str | None = settings.model_version
         self.model_run_id: str = "unknown"
         self.decision_threshold: float = 0.5
         self.holdout_hash: str = "unknown"
@@ -110,6 +112,23 @@ class ModelManager:
         else:
             raise TypeError("Candidate model does not expose predict or predict_proba")
 
+    @property
+    def load_source(self) -> str:
+        """Label for what the serving model is resolved from: an alias or a pinned version."""
+        return f"version-{self.pinned_version}" if self.pinned_version else self.model_alias
+
+    def _resolve_serving_version(self, client: MlflowClient) -> tuple[Any, str]:
+        """Return (model_version_entity, model_uri) for the serving model.
+
+        A pinned version (ADR-0025) wins over the alias, so the exact model is part of the pod
+        template and a release is a pod-template change that Argo Rollouts can canary.
+        """
+        if self.pinned_version:
+            mv = client.get_model_version(self.model_name, self.pinned_version)
+            return mv, f"models:/{self.model_name}/{self.pinned_version}"
+        mv = client.get_model_version_by_alias(self.model_name, self.model_alias)
+        return mv, f"models:/{self.model_name}@{self.model_alias}"
+
     def load_champion_model(self, max_retries: int | None = None) -> None:
         """Load champion model from MLflow registry with retry backoff for startup resilience."""
         retries = max_retries or self.settings.mlflow_max_retries
@@ -123,10 +142,9 @@ class ModelManager:
                 )
                 client = MlflowClient(tracking_uri=self.settings.mlflow_tracking_uri)
 
-                # 1. Resolve model version by alias
-                model_alias = self.settings.model_alias
+                # 1. Resolve model version (pinned version, else alias)
                 model_name = self.settings.model_name
-                mv = client.get_model_version_by_alias(model_name, model_alias)
+                mv, model_uri = self._resolve_serving_version(client)
                 run_id = str(mv.run_id)
                 version = str(mv.version)
 
@@ -144,7 +162,6 @@ class ModelManager:
                 git_dirty = tags.get("git_dirty", "false").lower() == "true"
 
                 # 3. Load model artifact
-                model_uri = f"models:/{model_name}@{model_alias}"
                 logger.info(f"Loading artifact for {model_name} (v{version}, run {run_id})...")
                 candidate_model = self._load_model_artifact(model_uri)
 
@@ -162,10 +179,10 @@ class ModelManager:
                 self.status = "ready"
                 self.loaded_at = datetime.now(UTC).isoformat()
 
-                MODEL_LOAD_STATUS.labels(model_alias=model_alias).set(1)
+                MODEL_LOAD_STATUS.labels(model_alias=self.load_source).set(1)
                 logger.info(
-                    f"Successfully loaded champion model v{version} (run {run_id}, "
-                    f"threshold {threshold:.3f}, holdout {holdout_hash[:8]})."
+                    f"Successfully loaded champion model v{version} via {self.load_source} "
+                    f"(run {run_id}, threshold {threshold:.3f}, holdout {holdout_hash[:8]})."
                 )
 
                 # 6. Attempt loading optional challenger model for shadow evaluation
@@ -200,7 +217,7 @@ class ModelManager:
                     logger.info(f"Retrying in {sleep_sec:.2f} seconds...")
                     time.sleep(sleep_sec)
                 else:
-                    MODEL_LOAD_STATUS.labels(model_alias=self.settings.model_alias).set(0)
+                    MODEL_LOAD_STATUS.labels(model_alias=self.load_source).set(0)
                     self.status = "failed"
                     raise RuntimeError(
                         f"Failed to load champion model after {retries} attempts: {e}"
@@ -208,10 +225,10 @@ class ModelManager:
 
     def reload_model(self) -> dict[str, Any]:
         """Hot-reload candidate model. Keeps Last-Known-Good (LKG) model on any failure."""
-        logger.info(f"Initiating hot-reload for alias '{self.model_alias}'...")
+        logger.info(f"Initiating hot-reload for '{self.load_source}'...")
         try:
             client = MlflowClient(tracking_uri=self.settings.mlflow_tracking_uri)
-            mv = client.get_model_version_by_alias(self.model_name, self.model_alias)
+            mv, model_uri = self._resolve_serving_version(client)
             run_id = str(mv.run_id)
             version = str(mv.version)
 
@@ -224,7 +241,6 @@ class ModelManager:
             git_sha = tags.get("git_sha", "unknown")
             git_dirty = tags.get("git_dirty", "false").lower() == "true"
 
-            model_uri = f"models:/{self.model_name}@{self.model_alias}"
             candidate_model = self._load_model_artifact(model_uri)
             self._warmup_model(candidate_model)
 
@@ -262,7 +278,7 @@ class ModelManager:
                 logger.info(f"No shadow model loaded during reload: {ce}")
                 self.shadow_model = None
 
-            MODEL_LOAD_STATUS.labels(model_alias=self.model_alias).set(1)
+            MODEL_LOAD_STATUS.labels(model_alias=self.load_source).set(1)
             MODEL_RELOADS_TOTAL.labels(status="success").inc()
             logger.info(f"Hot-reload succeeded: updated model from v{old_version} to v{version}.")
             return {
