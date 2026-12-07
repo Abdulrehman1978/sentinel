@@ -25,12 +25,12 @@ logger = logging.getLogger("sentinel.drift.monitor")
 DRIFT_SHARE = Gauge("sentinel_drift_share", "Share of drifted features in current window")
 FEATURE_DRIFT_SCORE = Gauge(
     "sentinel_feature_drift_score",
-    "Per-feature Evidently drift statistic/p-value",
+    "Per-feature Population Stability Index (PSI) vs reference window",
     ["feature"],
 )
 PREDICTION_DRIFT_SCORE = Gauge(
     "sentinel_prediction_drift_score",
-    "Mean shift in fraud_probability vs reference window",
+    "Two-sample KS statistic of fraud_probability vs reference window",
 )
 ROLLING_PR_AUC = Gauge("sentinel_rolling_pr_auc", "Rolling PR-AUC on delayed ground-truth labels")
 LABEL_COVERAGE = Gauge("sentinel_label_coverage", "Fraction of current window with arrived labels")
@@ -135,6 +135,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             hysteresis=hysteresis,
             s3_client=state["s3"],
             drift_bucket=cfg.drift_bucket,
+            psi_threshold=cfg.psi_threshold,
+            ks_p_value_threshold=cfg.ks_p_value_threshold,
+            ks_statistic_threshold=cfg.ks_statistic_threshold,
         )
         _publish_metrics(res)
         state["last_result"] = asdict(res)

@@ -27,6 +27,7 @@ dependencies = [
     "slowapi>=0.1.9",
     "httpx>=0.28.0",
     "evidently>=0.7.23",
+    "scipy>=1.17.1",
 ]
 
 [project.optional-dependencies]
