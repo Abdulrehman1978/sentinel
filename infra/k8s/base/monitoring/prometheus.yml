@@ -15,10 +15,32 @@ scrape_configs:
     static_configs:
       - targets: ['localhost:9090']
 
+  # Per-pod discovery (not the Service address): with several pods behind the Service, a
+  # static target would hit a random pod each scrape and interleave their counters, which
+  # breaks rate(). Per-pod series also carry the Argo Rollouts pod-template hash, which the
+  # canary AnalysisTemplates filter on (ADR-0026). The job name is unchanged for SLO rules.
   - job_name: 'inference-api'
     metrics_path: /metrics
-    static_configs:
-      - targets: ['inference-api.sentinel-serving.svc.cluster.local:8000']
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces:
+          names: ['sentinel-serving']
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+        action: keep
+        regex: inference-api
+      - source_labels: [__meta_kubernetes_pod_container_port_name]
+        action: keep
+        regex: http
+      - source_labels: [__meta_kubernetes_pod_phase]
+        action: keep
+        regex: Running
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_pod_label_rollouts_pod_template_hash]
+        target_label: rollouts_pod_template_hash
+      - source_labels: [__meta_kubernetes_pod_label_pod_template_hash]
+        target_label: pod_template_hash
 
   - job_name: 'alert-logger'
     metrics_path: /metrics

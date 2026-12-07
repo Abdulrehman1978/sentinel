@@ -1,0 +1,33 @@
+# Argo Rollouts adds the rollouts-pod-template-hash selector to these at runtime, so the stable
+# Service only reaches stable pods and the canary Service only reaches canary pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference-api-stable
+  namespace: sentinel-serving
+  labels:
+    app.kubernetes.io/name: inference-api
+    app.kubernetes.io/part-of: sentinel
+spec:
+  selector:
+    app.kubernetes.io/name: inference-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inference-api-canary
+  namespace: sentinel-serving
+  labels:
+    app.kubernetes.io/name: inference-api
+    app.kubernetes.io/part-of: sentinel
+spec:
+  selector:
+    app.kubernetes.io/name: inference-api
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

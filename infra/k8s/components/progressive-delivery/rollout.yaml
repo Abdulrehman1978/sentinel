@@ -1,0 +1,55 @@
+# inference-api canary (AGENTS.md §10.3, ADR-0026).
+# workloadRef: the Deployment stays the single source of the pod template (image tag from the
+# dev overlay, SENTINEL_MODEL_VERSION from the hashed model-release ConfigMap). Argo Rollouts
+# copies that template and scales the Deployment down progressively once the Rollout is healthy.
+# Argo CD must ignore the Deployment's spec.replicas, otherwise self-heal fights the scale-down;
+# that ignoreDifferences entry is added in Phase 8.2 together with the CRDs.
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: inference-api
+  namespace: sentinel-serving
+  labels:
+    app.kubernetes.io/name: inference-api
+    app.kubernetes.io/part-of: sentinel
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: inference-api
+  workloadRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: inference-api
+    scaleDown: progressively
+  strategy:
+    canary:
+      stableService: inference-api-stable
+      canaryService: inference-api-canary
+      trafficRouting:
+        traefik:
+          weightedTraefikServiceName: inference-api-weighted
+      # Short delays keep the extra pod (256-512 MiB) alive as briefly as possible (ADR-0004 budget).
+      scaleDownDelaySeconds: 30
+      abortScaleDownDelaySeconds: 30
+      steps:
+        - setWeight: 5
+        - pause: {duration: 3m}
+        - analysis: &health
+            templates:
+              - templateName: inference-canary-health
+            args:
+              - name: canary-hash
+                valueFrom:
+                  podTemplateHashValue: Latest
+              - name: stable-hash
+                valueFrom:
+                  podTemplateHashValue: Stable
+        - setWeight: 25
+        - pause: {duration: 3m}
+        - analysis: *health
+        - setWeight: 50
+        - pause: {duration: 3m}
+        - analysis: *health
+        - setWeight: 100

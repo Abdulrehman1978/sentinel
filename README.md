@@ -31,26 +31,23 @@ make lint test
 - `docs/`: Architecture Decision Records (ADRs), runbooks, and SLO definitions.
 - `results/`: Committed benchmark and experimental evidence.
 
-## Branch Protection & CI Governance
+## CI and Change Governance
 
-Per `AGENTS.md` Rule 6, all changes to `main` must pass automated CI checks (linting, type checking, unit tests, PostgreSQL integration tests, secret scanning, container vulnerability scanning, and SBOM generation) and cannot be pushed directly.
+**Current workflow (since 2026-12-07):** changes are committed directly to `main` after a full local review. GitHub
+branch protection and rulesets are **not** enabled on `main` (checked 2026-12-07), so nothing on GitHub blocks a
+direct push. The gates are:
 
-### GitHub Plan Enforcement Behavior
-- **Public Repositories (Free Plan):** GitHub fully enforces branch protection rules and GitHub Rulesets on public repositories without requiring an upgraded paid plan.
-- **Private Repositories (Free Plan):** On private repositories on GitHub Free, branch protection rules cannot be enforced or are bypassed for repository owners.
-- **Sentinel Governance Protocol:**
-  1. For development and local verification, pre-commit hooks (`make test`, `gitleaks`) strictly enforce gates on the workstation.
-  2. To activate automated branch protection enforcement in GitHub, the repository is configured as **Public** in GitHub repository settings.
-  3. GitHub Rulesets (`Settings -> Rules -> Rulesets -> New ruleset`) are enforced on branch `main`:
-     - Require status checks to pass before merging:
-       - `lint-and-types`
-       - `unit-tests`
-       - `integration-tests`
-       - `security-scan`
-       - `build-and-push`
-     - Block force pushes (`Allow force pushes: disabled`).
-     - Block branch deletions (`Allow deletions: disabled`).
-     - Enforce on administrators (`Do not allow bypassing the above settings: enabled`).
+1. **Before each commit (local, enforced by habit and pre-commit hooks):** `ruff check`, `ruff format --check`,
+   `mypy .`, the CI test suite with the 80% coverage gate, `kubectl kustomize` on every overlay, and `gitleaks`.
+2. **After each push (GitHub Actions `CI` on `main`):** linting, type checking, unit and skew tests, PostgreSQL
+   integration tests, secret and IaC scanning, container vulnerability scanning (Trivy), SBOM generation, and the
+   GitOps image-tag bump. A red run on `main` is fixed immediately.
+3. **Automated model releases** are the exception: they still go through PRs merged by the guarded
+   `model-release-automerge` workflow (ADR-0027), because no human reviews them.
+
+Earlier phases (up to PR #52) used pull requests that were merged only after CI went green (by convention, not
+enforced by GitHub); see `docs/evidence/ci/`. To enforce it, add a ruleset on `main` (Settings → Rules → Rulesets) requiring the CI
+jobs and blocking force pushes and deletions.
 
 ## License
 

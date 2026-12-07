@@ -1,0 +1,30 @@
+# Traefik v3 CRDs (API group traefik.io). Argo Rollouts sets the weights on the TraefikService
+# during a canary. The weights are deliberately left out here, so Argo CD doesn't report drift
+# when the controller changes them.
+apiVersion: traefik.io/v1alpha1
+kind: TraefikService
+metadata:
+  name: inference-api-weighted
+  namespace: sentinel-serving
+spec:
+  weighted:
+    services:
+      - name: inference-api-stable
+        port: 8000
+      - name: inference-api-canary
+        port: 8000
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: inference-api
+  namespace: sentinel-serving
+spec:
+  entryPoints:
+    - web
+  routes:
+    - match: PathPrefix(`/`)
+      kind: Rule
+      services:
+        - name: inference-api-weighted
+          kind: TraefikService

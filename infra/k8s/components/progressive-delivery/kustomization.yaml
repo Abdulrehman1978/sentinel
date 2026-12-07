@@ -1,0 +1,42 @@
+# Progressive delivery for inference-api (Phase 8, ADR-0025/0026/0027).
+#
+# NOT enabled in overlays/dev yet. It needs the Argo Rollouts and Traefik CRDs and controllers,
+# installed in Phase 8.2 together with a memory measurement. Syncing this before the CRDs exist
+# would fail. Until then it is built and checked through overlays/dev-progressive.
+#
+# What it adds:
+#   - a Rollout that takes its pod template from the existing Deployment (workloadRef), so the
+#     image tag and the hashed model-release ConfigMap keep flowing through the Deployment
+#   - stable/canary Services, and Traefik weighted routing that Argo Rollouts drives
+#   - the canary AnalysisTemplate (Prometheus)
+#   - network policies for the new traffic paths
+#   - the traffic simulator pointed at Traefik, so canary weights apply to real traffic
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+resources:
+  - services.yaml
+  - traefik-routing.yaml
+  - analysis-templates.yaml
+  - rollout.yaml
+  - network-policies.yaml
+
+patches:
+  - target:
+      kind: Deployment
+      name: traffic-simulator
+      namespace: sentinel-serving
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: traffic-simulator
+        namespace: sentinel-serving
+      spec:
+        template:
+          spec:
+            containers:
+              - name: traffic-simulator
+                env:
+                  - name: SENTINEL_SIM_TARGET_URL
+                    value: "http://traefik.traefik.svc.cluster.local"

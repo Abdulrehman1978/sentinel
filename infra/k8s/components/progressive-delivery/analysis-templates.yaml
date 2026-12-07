@@ -1,0 +1,121 @@
+# Canary health checks (AGENTS.md §10.3 item 3, ADR-0026).
+#
+# Every query filters on rollouts_pod_template_hash, which Prometheus attaches per pod (pod
+# discovery in base/monitoring/prometheus.yml). That compares canary pods with stable pods
+# whatever changed: the model version or the image.
+#
+# No-data rule: when the canary has served too little traffic, a query returns no value or NaN.
+# Each condition then counts as neither success nor failure, i.e. inconclusive, and the Rollout
+# pauses instead of promoting blindly. The min-traffic metric makes that explicit.
+#
+# Thresholds:
+#   - error rate and p95 latency come from docs/SLOs.md (p95 < 100 ms)
+#   - score-sanity bands are initial values, to be calibrated against live good-model runs in
+#     Phase 8.6 and recorded there
+#
+# Traffic needed: the canary must see >= 100 predictions in 5 minutes. At 5% weight that needs
+# about 7 req/s from the traffic simulator during a rollout (POST /v1/stream/start {"rps": 10}).
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: inference-canary-health
+  namespace: sentinel-serving
+spec:
+  args:
+    - name: canary-hash
+    - name: stable-hash
+    - name: prometheus-address
+      value: http://prometheus.sentinel-monitoring.svc.cluster.local:9090
+  metrics:
+    # 1. Enough canary traffic to judge at all. Below this, the result is inconclusive (pause).
+    - name: min-canary-traffic
+      interval: 1m
+      count: 3
+      successCondition: result[0] >= 100
+      failureCondition: "false"
+      inconclusiveLimit: 3
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            sum(increase(sentinel_predictions_total{job="inference-api",rollouts_pod_template_hash="{{args.canary-hash}}"}[5m])) or vector(0)
+
+    # 2. Canary error rate < 1%.
+    - name: canary-error-rate
+      interval: 1m
+      count: 3
+      failureLimit: 1
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] < 0.01
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] >= 0.01
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            sum(rate(sentinel_predictions_total{job="inference-api",status="error",rollouts_pod_template_hash="{{args.canary-hash}}"}[2m]) or vector(0))
+            /
+            sum(rate(sentinel_predictions_total{job="inference-api",rollouts_pod_template_hash="{{args.canary-hash}}"}[2m]))
+
+    # 3. Canary p95 prediction latency < 100 ms (SLO). Catches the "slow" bad model.
+    - name: canary-p95-latency
+      interval: 1m
+      count: 3
+      failureLimit: 1
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] < 0.1
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] >= 0.1
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            histogram_quantile(0.95, sum by (le) (rate(sentinel_prediction_latency_seconds_bucket{job="inference-api",rollouts_pod_template_hash="{{args.canary-hash}}"}[2m])))
+
+    # 4. Score sanity: mean fraud score of canary vs stable differs by < 0.10.
+    #    Catches a model that never errors but scores wrongly (the "shuffled" bad model).
+    - name: score-mean-shift
+      interval: 1m
+      count: 3
+      failureLimit: 1
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] < 0.10
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] >= 0.10
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            abs(
+              sum(rate(sentinel_prediction_score_sum{job="inference-api",rollouts_pod_template_hash="{{args.canary-hash}}"}[5m]))
+              / sum(rate(sentinel_prediction_score_count{job="inference-api",rollouts_pod_template_hash="{{args.canary-hash}}"}[5m]))
+              -
+              sum(rate(sentinel_prediction_score_sum{job="inference-api",rollouts_pod_template_hash="{{args.stable-hash}}"}[5m]))
+              / sum(rate(sentinel_prediction_score_count{job="inference-api",rollouts_pod_template_hash="{{args.stable-hash}}"}[5m]))
+            )
+
+    # 5. Score sanity: share of scores above 0.9, canary vs stable, differs by < 0.05.
+    - name: high-score-share-shift
+      interval: 1m
+      count: 3
+      failureLimit: 1
+      successCondition: len(result) > 0 && !isNaN(result[0]) && result[0] < 0.05
+      failureCondition: len(result) > 0 && !isNaN(result[0]) && result[0] >= 0.05
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            abs(
+              (1 - sum(rate(sentinel_prediction_score_bucket{job="inference-api",le="0.9",rollouts_pod_template_hash="{{args.canary-hash}}"}[5m]))
+                 / sum(rate(sentinel_prediction_score_count{job="inference-api",rollouts_pod_template_hash="{{args.canary-hash}}"}[5m])))
+              -
+              (1 - sum(rate(sentinel_prediction_score_bucket{job="inference-api",le="0.9",rollouts_pod_template_hash="{{args.stable-hash}}"}[5m]))
+                 / sum(rate(sentinel_prediction_score_count{job="inference-api",rollouts_pod_template_hash="{{args.stable-hash}}"}[5m])))
+            )
+
+    # 6. The canary pod actually loaded a model.
+    - name: canary-model-loaded
+      interval: 1m
+      count: 3
+      failureLimit: 0
+      successCondition: len(result) > 0 && result[0] == 1
+      failureCondition: len(result) > 0 && result[0] < 1
+      provider:
+        prometheus:
+          address: "{{args.prometheus-address}}"
+          query: |
+            min(sentinel_model_load_status{job="inference-api",rollouts_pod_template_hash="{{args.canary-hash}}"})

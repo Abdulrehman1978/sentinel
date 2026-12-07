@@ -1,0 +1,73 @@
+# Extra allow-rules for the progressive-delivery traffic paths. The existing policies are
+# default-deny with explicit allows, and NetworkPolicies add up, so these only open what's new.
+# The `traefik` and `argo-rollouts` namespaces are created in Phase 8.2 with a `name` label,
+# following base/namespaces.yaml.
+
+# Traefik -> inference-api pods (stable and canary) on the container port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-to-inference-api
+  namespace: sentinel-serving
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: inference-api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+# traffic-simulator -> Traefik's web entrypoint (container port 8000 in the Traefik chart).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-simulator-to-traefik
+  namespace: sentinel-serving
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: traffic-simulator
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              name: traefik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - protocol: TCP
+          port: 8000
+---
+# Argo Rollouts controller -> Prometheus, for AnalysisRun queries.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-argo-rollouts-to-prometheus
+  namespace: sentinel-monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              name: argo-rollouts
+      ports:
+        - protocol: TCP
+          port: 9090
