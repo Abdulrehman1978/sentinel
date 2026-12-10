@@ -7,10 +7,57 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
-  source:
-    repoURL: https://github.com/Abdulrehman1978/sentinel.git
-    targetRevision: main
-    path: infra/k8s/overlays/dev
+  sources:
+    # Keep the workload manifests and their CRD providers in one Application so Argo CD
+    # orders CRDs before Rollout and Traefik custom resources during the initial sync.
+    - repoURL: https://github.com/Abdulrehman1978/sentinel.git
+      targetRevision: main
+      path: infra/k8s/overlays/dev-progressive
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-rollouts
+      targetRevision: 2.43.12
+      helm:
+        releaseName: argo-rollouts
+        namespace: argo-rollouts
+        values: |
+          installCRDs: true
+          controller:
+            replicas: 1
+            resources:
+              requests:
+                cpu: 25m
+                memory: 96Mi
+              limits:
+                cpu: 250m
+                memory: 256Mi
+    - repoURL: https://traefik.github.io/charts
+      chart: traefik
+      targetRevision: 43.1.0
+      helm:
+        releaseName: traefik
+        namespace: traefik
+        values: |
+          deployment:
+            replicas: 1
+          service:
+            type: ClusterIP
+          providers:
+            kubernetesIngress:
+              enabled: false
+            kubernetesCRD:
+              enabled: true
+              allowCrossNamespace: false
+          ports:
+            web:
+              port: 8000
+              exposedPort: 80
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 192Mi
   destination:
     server: https://kubernetes.default.svc
     namespace: sentinel-serving
@@ -20,3 +67,11 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+  ignoreDifferences:
+    # Argo Rollouts owns this Deployment's scale when using workloadRef.
+    - group: apps
+      kind: Deployment
+      name: inference-api
+      namespace: sentinel-serving
+      jsonPointers:
+        - /spec/replicas

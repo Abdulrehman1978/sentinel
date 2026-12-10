@@ -1,6 +1,5 @@
-# dev + progressive delivery (Phase 8). Not synced by Argo CD yet. CI and tests build it to
-# validate the component until Phase 8.2 installs Argo Rollouts and Traefik and switches the
-# Argo CD application to this overlay (or adds the component to overlays/dev).
+# dev + progressive delivery (Phase 8). Synced by the Argo CD Application, which installs
+# the pinned Argo Rollouts and Traefik chart sources alongside this Kustomize source.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 

@@ -1,7 +1,7 @@
 # ADR 0026: Canary Traffic Routing (Traefik) and Per-ReplicaSet Analysis
 
 ## Status
-Accepted for the manifests (Phase 8.3). Controller and Traefik versions are pinned in Phase 8.2.
+Accepted. GitOps activation and chart pins are implemented in Phase 8.2; live resource measurement and rollout runs remain pending.
 
 ## Context
 Phase 8 needs a 5% → 25% → 50% → 100% canary for inference-api with automatic analysis and rollback (AGENTS.md
@@ -56,10 +56,12 @@ Phase 8 needs a 5% → 25% → 50% → 100% canary for inference-api with automa
 
 ### Rollout of this change
 The manifests live in a kustomize **component** (`infra/k8s/components/progressive-delivery`) built by the
-`dev-progressive` overlay, which CI and unit tests validate. `overlays/dev` (synced by Argo CD) doesn't include
-it until Phase 8.2 installs the CRDs, Argo Rollouts and Traefik, and measures memory. Syncing a Rollout before its
-CRD exists would fail. The per-pod Prometheus discovery applies now, since it is correct for a plain Deployment
-too.
+`dev-progressive` overlay. The Sentinel Argo CD Application syncs that overlay together with pinned Argo Rollouts
+and Traefik Helm sources. Argo Rollouts chart `2.43.12` installs app `v1.10.2` and its CRDs; Traefik chart
+`43.1.0` installs app `v3.8.0` and its CRDs. Both controllers target separately labeled namespaces, use one
+replica each, and have bounded resources. Argo CD ignores the Deployment replica field Rollouts owns through
+`workloadRef`. The initial live sync and resource measurement still need to be performed on a healthy cluster.
+The per-pod Prometheus discovery applies now, since it is correct for a plain Deployment too.
 
 ## Plain-English Explanation
 Traefik sits in front of the model API like a traffic light. Argo Rollouts tells it "send 5% to the new pods",
