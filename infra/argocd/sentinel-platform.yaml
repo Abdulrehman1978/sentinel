@@ -67,6 +67,7 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      - RespectIgnoreDifferences=true
   ignoreDifferences:
     # Argo Rollouts owns this Deployment's scale when using workloadRef.
     - group: apps
