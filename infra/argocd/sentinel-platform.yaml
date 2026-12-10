@@ -40,7 +40,8 @@ spec:
           deployment:
             replicas: 1
           service:
-            type: ClusterIP
+            spec:
+              type: ClusterIP
           providers:
             kubernetesIngress:
               enabled: false
