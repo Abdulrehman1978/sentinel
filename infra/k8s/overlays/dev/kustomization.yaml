@@ -6,13 +6,13 @@ resources:
 
 images:
   - name: ghcr.io/abdulrehman1978/sentinel-inference-api
-    newTag: c9e91a5
+    newTag: 7c3ecb8
   - name: ghcr.io/abdulrehman1978/sentinel-traffic-simulator
-    newTag: c9e91a5
+    newTag: 7c3ecb8
   - name: ghcr.io/abdulrehman1978/sentinel-drift-monitor
-    newTag: c9e91a5
+    newTag: 7c3ecb8
   - name: ghcr.io/abdulrehman1978/sentinel-retrain-orchestrator
-    newTag: c9e91a5
+    newTag: 7c3ecb8
 
 # Model release pin (ADR-0027). Edited only by scripts/release_model.py through a PR.
 # The generated name gets a content hash, so changing the version changes the pod template.
