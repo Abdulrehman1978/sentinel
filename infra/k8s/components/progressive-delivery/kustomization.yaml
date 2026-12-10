@@ -1,8 +1,5 @@
 # Progressive delivery for inference-api (Phase 8, ADR-0025/0026/0027).
-#
-# NOT enabled in overlays/dev yet. It needs the Argo Rollouts and Traefik CRDs and controllers,
-# installed in Phase 8.2 together with a memory measurement. Syncing this before the CRDs exist
-# would fail. Until then it is built and checked through overlays/dev-progressive.
+# The Argo CD Application installs pinned Argo Rollouts and Traefik charts in the same sync.
 #
 # What it adds:
 #   - a Rollout that takes its pod template from the existing Deployment (workloadRef), so the
@@ -15,6 +12,7 @@ apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 
 resources:
+  - controller-namespaces.yaml
   - services.yaml
   - traefik-routing.yaml
   - analysis-templates.yaml

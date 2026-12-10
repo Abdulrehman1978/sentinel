@@ -2,8 +2,7 @@
 # workloadRef: the Deployment stays the single source of the pod template (image tag from the
 # dev overlay, SENTINEL_MODEL_VERSION from the hashed model-release ConfigMap). Argo Rollouts
 # copies that template and scales the Deployment down progressively once the Rollout is healthy.
-# Argo CD must ignore the Deployment's spec.replicas, otherwise self-heal fights the scale-down;
-# that ignoreDifferences entry is added in Phase 8.2 together with the CRDs.
+# Argo CD ignores the Deployment's spec.replicas because the Rollout controls that scale.
 apiVersion: argoproj.io/v1alpha1
 kind: Rollout
 metadata:
