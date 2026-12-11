@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" width="100%" height="250" role="img" aria-label="Sentinel CI/CD, Security and Supply Chain Pipeline">
+  <defs>
+    <linearGradient id="sgBg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0b1017"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <marker id="arrW" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1"/>
+    </marker>
+  </defs>
+
+  <style>
+    .hdr { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-weight: 700; fill: #f8fafc; }
+    .sub { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #94a3b8; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    @keyframes flow { to { stroke-dashoffset: -20; } }
+    .dash { stroke-dasharray: 5 5; animation: flow 1.2s linear infinite; }
+  </style>
+
+  <rect width="1200" height="250" rx="12" fill="url(#sgBg)" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="36" y="36" class="hdr" font-size="17">Supply-Chain Security &amp; CI Governance Gates</text>
+  <text x="36" y="55" class="sub" font-size="12">Four GitHub Actions workflows + local pre-commit parity before any manifest hits Argo CD</text>
+
+  <!-- Connectors -->
+  <line x1="255" y1="145" x2="295" y2="145" stroke="#6366f1" stroke-width="2" class="dash" marker-end="url(#arrW)"/>
+  <line x1="535" y1="145" x2="575" y2="145" stroke="#6366f1" stroke-width="2" class="dash" marker-end="url(#arrW)"/>
+  <line x1="815" y1="145" x2="855" y2="145" stroke="#6366f1" stroke-width="2" class="dash" marker-end="url(#arrW)"/>
+
+  <!-- Gate 1 -->
+  <g transform="translate(36, 86)">
+    <rect width="219" height="120" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="16" y="28" class="mono" font-size="11" font-weight="700" fill="#38bdf8">1. PRE-COMMIT &amp; CI</text>
+    <text x="16" y="49" class="hdr" font-size="13">ci.yml</text>
+    <text x="16" y="70" class="mono" font-size="10" fill="#cbd5e1">• ruff check &amp; format</text>
+    <text x="16" y="87" class="mono" font-size="10" fill="#cbd5e1">• mypy . strict typing</text>
+    <text x="16" y="104" class="mono" font-size="10" fill="#34d399">• 80% coverage + skew</text>
+  </g>
+
+  <!-- Gate 2 -->
+  <g transform="translate(295, 86)">
+    <rect width="240" height="120" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.4"/>
+    <text x="16" y="28" class="mono" font-size="11" font-weight="700" fill="#fbbf24">2. SECURITY SCAN</text>
+    <text x="16" y="49" class="hdr" font-size="13">security.yml</text>
+    <text x="16" y="70" class="mono" font-size="10" fill="#cbd5e1">• gitleaks secret scan</text>
+    <text x="16" y="87" class="mono" font-size="10" fill="#cbd5e1">• Trivy image &amp; IaC CVE</text>
+    <text x="16" y="104" class="mono" font-size="10" fill="#fcd34d">• SECURITY_EXCEPTIONS.md</text>
+  </g>
+
+  <!-- Gate 3 -->
+  <g transform="translate(575, 86)">
+    <rect width="240" height="120" rx="10" fill="#0f172a" stroke="#a855f7" stroke-width="1.4"/>
+    <text x="16" y="28" class="mono" font-size="11" font-weight="700" fill="#c084fc">3. RELEASE &amp; SBOM</text>
+    <text x="16" y="49" class="hdr" font-size="13">release.yml</text>
+    <text x="16" y="70" class="mono" font-size="10" fill="#cbd5e1">• Postgres integration tests</text>
+    <text x="16" y="87" class="mono" font-size="10" fill="#cbd5e1">• Container build &amp; SBOM</text>
+    <text x="16" y="104" class="mono" font-size="10" fill="#d8b4fe">• Immutable tag digest</text>
+  </g>
+
+  <!-- Gate 4 -->
+  <g transform="translate(855, 86)">
+    <rect width="305" height="120" rx="10" fill="#064e3b" fill-opacity="0.3" stroke="#10b981" stroke-width="1.6"/>
+    <text x="16" y="28" class="mono" font-size="11" font-weight="700" fill="#34d399">4. GITOPS PROMOTION</text>
+    <text x="16" y="49" class="hdr" font-size="13">model-release-automerge.yml</text>
+    <text x="16" y="70" class="mono" font-size="10" fill="#cbd5e1">• kubectl kustomize validation</text>
+    <text x="16" y="87" class="mono" font-size="10" fill="#cbd5e1">• Automated manifest tag bump</text>
+    <text x="16" y="104" class="mono" font-size="10" fill="#a7f3d0">• Argo CD sync → Canary rollout</text>
+  </g>
+</svg>

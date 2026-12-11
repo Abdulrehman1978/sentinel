@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="100%" height="400" role="img" aria-label="Sentinel Closed-Loop Self-Healing ML Architecture">
+  <defs>
+    <linearGradient id="slBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1017"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <filter id="slGlow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+    </marker>
+  </defs>
+
+  <style>
+    .hdr { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-weight: 700; fill: #f8fafc; }
+    .sub { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #94a3b8; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    @keyframes flow { to { stroke-dashoffset: -24; } }
+    .dash { stroke-dasharray: 6 6; animation: flow 1.1s linear infinite; }
+  </style>
+
+  <rect width="1200" height="400" rx="12" fill="url(#slBg)" stroke="#1e293b" stroke-width="1.5"/>
+  <text x="36" y="38" class="hdr" font-size="18">Closed-Loop Self-Healing ML Lifecycle on Kubernetes</text>
+  <text x="36" y="58" class="sub" font-size="12">Traffic Simulator → Inference API → Evidently Drift Monitor → Retrain Orchestrator → Airflow/MLflow → Argo Rollouts</text>
+
+  <!-- Top Row: Traffic -> Inference -> Drift Monitor -->
+  <line x1="220" y1="138" x2="310" y2="138" stroke="#38bdf8" stroke-width="2" class="dash" marker-end="url(#arrBlue)"/>
+  <line x1="530" y1="138" x2="620" y2="138" stroke="#f59e0b" stroke-width="2" class="dash" marker-end="url(#arrAmber)"/>
+  <line x1="840" y1="138" x2="930" y2="138" stroke="#a855f7" stroke-width="2" class="dash" marker-end="url(#arrBlue)"/>
+
+  <!-- Right vertical down to Bottom Row -->
+  <path d="M 1040 185 L 1040 250" stroke="#a855f7" stroke-width="2" class="dash" marker-end="url(#arrBlue)"/>
+
+  <!-- Bottom Row: Right to Left (Airflow/MLflow -> GitOps PR -> Argo CD/Rollouts -> Inference) -->
+  <line x1="930" y1="295" x2="840" y2="295" stroke="#10b981" stroke-width="2" class="dash" marker-end="url(#arrGreen)"/>
+  <line x1="620" y1="295" x2="530" y2="295" stroke="#10b981" stroke-width="2" class="dash" marker-end="url(#arrGreen)"/>
+  <path d="M 420 250 L 420 188" stroke="#10b981" stroke-width="2" class="dash" marker-end="url(#arrGreen)"/>
+
+  <!-- Animated loop dot -->
+  <circle r="5" fill="#38bdf8" filter="url(#slGlow)">
+    <animateMotion dur="7s" repeatCount="indefinite" path="M 420 138 L 1040 138 L 1040 295 L 420 295 L 420 138"/>
+  </circle>
+
+  <!-- Node 1: Traffic Simulator -->
+  <g transform="translate(36, 92)">
+    <rect width="184" height="92" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="1.4"/>
+    <text x="92" y="26" text-anchor="middle" class="hdr" font-size="13">Traffic Simulator</text>
+    <text x="92" y="45" text-anchor="middle" class="mono" font-size="10" fill="#7dd3fc">services/simulator</text>
+    <text x="92" y="65" text-anchor="middle" class="mono" font-size="9.5" fill="#94a3b8">Baseline + Synthetic Drift</text>
+    <text x="92" y="80" text-anchor="middle" class="mono" font-size="9" fill="#64748b">Load &amp; Skew Injection</text>
+  </g>
+
+  <!-- Node 2: Inference API -->
+  <g transform="translate(310, 92)">
+    <rect width="220" height="92" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.8"/>
+    <text x="110" y="26" text-anchor="middle" class="hdr" font-size="13">Inference API</text>
+    <text x="110" y="45" text-anchor="middle" class="mono" font-size="10" fill="#34d399">services/inference</text>
+    <text x="110" y="65" text-anchor="middle" class="mono" font-size="9.5" fill="#cbd5e1">Shared Features (No Skew)</text>
+    <text x="110" y="80" text-anchor="middle" class="mono" font-size="9" fill="#6ee7b7">SLOs &amp; Prometheus Metrics</text>
+  </g>
+
+  <!-- Node 3: Drift Monitor -->
+  <g transform="translate(620, 92)">
+    <rect width="220" height="92" rx="10" fill="#0f172a" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="110" y="26" text-anchor="middle" class="hdr" font-size="13">Drift Monitor</text>
+    <text x="110" y="45" text-anchor="middle" class="mono" font-size="10" fill="#fbbf24">Evidently AI</text>
+    <text x="110" y="65" text-anchor="middle" class="mono" font-size="9.5" fill="#cbd5e1">Feature &amp; Prediction Drift</text>
+    <text x="110" y="80" text-anchor="middle" class="mono" font-size="9" fill="#fcd34d">Triggers Retrain Threshold</text>
+  </g>
+
+  <!-- Node 4: Retrain Orchestrator -->
+  <g transform="translate(930, 92)">
+    <rect width="230" height="92" rx="10" fill="#0f172a" stroke="#a855f7" stroke-width="1.5"/>
+    <text x="115" y="26" text-anchor="middle" class="hdr" font-size="13">Retrain Orchestrator</text>
+    <text x="115" y="45" text-anchor="middle" class="mono" font-size="10" fill="#c084fc">services/orchestrator</text>
+    <text x="115" y="65" text-anchor="middle" class="mono" font-size="9.5" fill="#cbd5e1">Cooldown &amp; Gate Checks</text>
+    <text x="115" y="80" text-anchor="middle" class="mono" font-size="9" fill="#d8b4fe">Dispatches Airflow DAG</text>
+  </g>
+
+  <!-- Node 5: Airflow + MLflow + DVC -->
+  <g transform="translate(930, 250)">
+    <rect width="230" height="92" rx="10" fill="#0f172a" stroke="#6366f1" stroke-width="1.5"/>
+    <text x="115" y="26" text-anchor="middle" class="hdr" font-size="13">Train &amp; Validate</text>
+    <text x="115" y="45" text-anchor="middle" class="mono" font-size="10" fill="#818cf8">Airflow · MLflow · DVC</text>
+    <text x="115" y="65" text-anchor="middle" class="mono" font-size="9.5" fill="#cbd5e1">Data Contracts &amp; Eval Gate</text>
+    <text x="115" y="80" text-anchor="middle" class="mono" font-size="9" fill="#a5b4fc">Registers Champion Model</text>
+  </g>
+
+  <!-- Node 6: GitOps Auto-Merge -->
+  <g transform="translate(620, 250)">
+    <rect width="220" height="92" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.5"/>
+    <text x="110" y="26" text-anchor="middle" class="hdr" font-size="13">GitOps Release PR</text>
+    <text x="110" y="45" text-anchor="middle" class="mono" font-size="10" fill="#34d399">model-release-automerge</text>
+    <text x="110" y="65" text-anchor="middle" class="mono" font-size="9.5" fill="#cbd5e1">Kustomize Image-Tag Bump</text>
+    <text x="110" y="80" text-anchor="middle" class="mono" font-size="9" fill="#6ee7b7">Signed Artifact &amp; SBOM</text>
+  </g>
+
+  <!-- Node 7: Argo CD & Rollouts -->
+  <g transform="translate(310, 250)">
+    <rect width="220" height="92" rx="10" fill="#064e3b" fill-opacity="0.35" stroke="#10b981" stroke-width="1.8"/>
+    <text x="110" y="26" text-anchor="middle" class="hdr" font-size="13">Argo CD &amp; Rollouts</text>
+    <text x="110" y="45" text-anchor="middle" class="mono" font-size="10" fill="#34d399">Canary Progressive Shift</text>
+    <text x="110" y="65" text-anchor="middle" class="mono" font-size="9.5" fill="#cbd5e1">Automated Metric Analysis</text>
+    <text x="110" y="80" text-anchor="middle" class="mono" font-size="9" fill="#a7f3d0">Instant Auto-Rollback</text>
+  </g>
+
+  <!-- Left Info Box -->
+  <g transform="translate(36, 250)">
+    <rect width="220" height="92" rx="10" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+    <text x="16" y="28" class="hdr" font-size="12" fill="#e2e8f0">Local Cluster Stack</text>
+    <text x="16" y="49" class="mono" font-size="10" fill="#94a3b8">• kind + kubectl + helm</text>
+    <text x="16" y="66" class="mono" font-size="10" fill="#94a3b8">• uv + Python 3.11+</text>
+    <text x="16" y="83" class="mono" font-size="10" fill="#94a3b8">• make bootstrap / up</text>
+  </g>
+</svg>
